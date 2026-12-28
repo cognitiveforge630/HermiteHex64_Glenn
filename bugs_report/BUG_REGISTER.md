@@ -50,6 +50,8 @@ All entries were discovered on 2026-12-27; exact times unavailable. Corrective a
 | BUG-044 | Follow-up | High | [Refinement introduces points missing from the first comparison](#bug-044-refinement-introduces-points-missing-from-the-first-comparison) | Evaluate both changes at the same one-sided D3 locations. | **UNPATCHED**. Reproduced with synthetic fields and pair replay. |
 | BUG-045 | Follow-up | Critical | [Solver axes can change without changing the fingerprint](#bug-045-solver-axes-can-change-without-changing-the-fingerprint) | Validate and fingerprint the axes used by the operator before solving and publishing. | **UNPATCHED**. Reproduced in two small solves. |
 | BUG-046 | Follow-up | High | [Direct solver accepts an incorrect load plane](#bug-046-direct-solver-accepts-an-incorrect-load-plane) | Validate the study domain, support planes and traction location at construction. | **UNPATCHED**. Reproduced with four equal-volume domains. |
+| BUG-047 | Follow-up | High | [Standalone comparison removes replay evidence](#bug-047-standalone-comparison-removes-replay-evidence) | Archive superseded artifacts and publish complete pair metadata. | **UNPATCHED**. Reproduced in a successful synthetic comparison. |
+| BUG-048 | Follow-up | High | [Replay failure leaves a published PASS visible](#bug-048-replay-failure-leaves-a-published-pass-visible) | Track replay status separately and gate verified PASS on successful replay. | **UNPATCHED**. Reproduced with an injected replay discrepancy. |
 
 ### BUG-014 Mesh-dependent clamp transition
 
@@ -409,6 +411,24 @@ The direct constructor applies traction at the final Z support while the model d
 **Proposed patch and regression test.** Apply the standard VTK reader's domain and interface checks to direct study construction. Verify the actual traction plane and applied moment. Accept the reference domain and reject the other three before solving.
 
 Both tests used equivalent SciPy/NumPy contractions without Numba. BUG-045 used a simulated VTK reader. The standard reader checks domain bounds and initially derives consistent axes. Neither test establishes an error in the published D1–D3 results.
+
+### BUG-047 Standalone comparison removes replay evidence
+
+**UNPATCHED** · High · [Standalone comparison](../redwood_1500/compare.py#L437) · [Publication](../study_checks.py#L301-L331)
+
+In a temporary results directory, populate the files listed by `pair_names(2)` and run the `compare.py --pair 2` entry point with synthetic Hermite fields. After a successful comparison, only the replacement `D1_D2.csv` and `D1_D2.npz` remained from that set. Publication removed the pair JSON, both study summaries, the supplemental shear CSV, three QoI images and `before_after.csv`. The embedded NPZ summary cannot by itself supply the pair JSON required for replay.
+
+**Proposed patch and regression test.** Separate diagnostic output from official publication or archive the superseded evidence before replacing it. Keep obsolete reports out of the active results. Verify that the previous evidence remains recoverable and that any newly published pair includes the complete JSON, NPZ and CSV required for replay.
+
+### BUG-048 Replay failure leaves a published PASS visible
+
+**UNPATCHED** · High · [Round 6 launcher](../redwood_1500/run_round6.ps1#L27-L30) · [Study publication](../redwood_1500/shear_average.py#L151) · [Independent audit](../redwood_1500/audit_round6.py#L66-L101)
+
+The full launcher publishes the numerical decision before independent replay. In an isolated test, publish a synthetic passing study, then inject one cell-component discrepancy into the D1–D2 replay result. The audit exited with an error, which the launcher checks, but the published files remained byte-for-byte unchanged. A reader of `study.json` alone still sees PASS without any record of the replay failure.
+
+**Proposed patch and regression test.** Have the launcher record numerical acceptance and independent replay status separately. Mark verification pending before replay and publish a verified PASS only after replay succeeds. Exercise successful, interrupted and discrepant replays. Retain the numerical evidence and ensure the saved status distinguishes all three outcomes.
+
+Both tests used temporary artifacts. Neither establishes a failure of the published RC1 study.
 
 ## Additional initial findings
 
