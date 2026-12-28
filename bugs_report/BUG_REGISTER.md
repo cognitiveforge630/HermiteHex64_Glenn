@@ -30,6 +30,9 @@ All entries were discovered on 2026-12-27; exact times unavailable. Corrective a
 | BUG-024 | Follow-up | Critical | [Redwood viewers select the baseline model](#bug-024-redwood-viewers-select-the-baseline-model) | Bind imports to the Redwood study and verify load and supports before rendering. | **UNPATCHED**. Wrong loader reproduced under module execution. |
 | BUG-025 | Follow-up | High | [Redwood solver module fails at startup](#bug-025-redwood-solver-module-fails-at-startup) | Resolve the Redwood mesh and shared checks consistently in both launch modes. | **UNPATCHED**. Reproduced with `--help`. |
 | BUG-026 | Follow-up | High | [Verification and solver use different output defaults](#bug-026-verification-and-solver-use-different-output-defaults) | Share output resolution and verify the selected checkpoint directory. | **UNPATCHED**. Confirmed by source inspection. |
+| BUG-027 | Follow-up | Critical | [Contradictory failure records can pass](#bug-027-contradictory-failure-records-can-pass) | Reconcile stored decisions and counts before publication. | **UNPATCHED**. Reproduced during synthetic finalization. |
+| BUG-028 | Follow-up | Critical | [Impossible axial stress evidence can pass](#bug-028-impossible-axial-stress-evidence-can-pass) | Check tension and compression together at each one-sided sample. | **UNPATCHED**. Reproduced with synthetic pair archives. |
+| BUG-029 | Follow-up | High | [Failed revalidation leaves an obsolete PASS](#bug-029-failed-revalidation-leaves-an-obsolete-pass) | Archive a disproven summary consistently across entry points. | **UNPATCHED**. Reproduced with simulated D3 reassessment. |
 
 ### BUG-014 Mesh-dependent clamp transition
 
@@ -149,6 +152,32 @@ From the repository root, run `python -m redwood_1500.solve --help`. The root me
 With `FEM_HEX64_OUTPUT_ROOT` unset at both process and user scope, the solver defaults to `<repo>/outputs`. Both Round 6 entry points default to the sibling directory `<repo>_Outputs`. Verification may fail to find current checkpoints or select a different set. No incorrect production verification was observed.
 
 **Patch and regression test.** Use one output resolver for solving and verification. Test all three entry points with the variable unset and with an explicit absolute path. Compare the resolved D1–D3 checkpoint paths before starting verification, including a case where both candidate directories exist.
+
+### BUG-027 Contradictory failure records can pass
+
+**UNPATCHED** · Critical · [Finalization](../redwood_1500/shear_average.py#L119-L155) · [Pair validation](../study_checks.py#L237-L298)
+
+Start with passing synthetic pair archives. In the D1–D2 JSON, retain `passed=true` and `failed_cells=0`, then set `qoi_pass=false`, `used_patch_average=true` and `outside_shear_failures=1`. Finalization overwrote `qoi_pass` with true in the combined summary and published PASS despite the remaining contradictions. The separate Round 6 replay checks some of these fields.
+
+**Patch and regression test.** Compare the stored decision with the recomputed decision before assigning either value. Require strict pointwise acceptance without an averaging override and reconcile outside-patch shear failures with the per-cell evidence. Test each contradiction independently and together. Reject the inconsistent input without rewriting its decision.
+
+### BUG-028 Impossible axial stress evidence can pass
+
+**UNPATCHED** · Critical · [Stress decomposition](../redwood_1500/compare.py#L36-L39) · [Eligibility and failure masks](../redwood_1500/compare.py#L220-L242)
+
+In synthetic pair archives, mark tension and compression eligible at the same one-sided sample. Report 10 psi for both on each mesh, zero change and no failures. Keep counts, masks and summaries consistent with those entries. Finalization returned PASS even though a single signed ZZ stress cannot yield both positive values on one mesh.
+
+**Patch and regression test.** Reject simultaneous positive tension and compression readings from the same mesh and sample. A sign reversal between meshes can make both components eligible. Under the current 3 psi floor and 2% rule, both must then fail at that sample. Test the impossible passing case, a genuine sign reversal and valid extrema at separate points.
+
+### BUG-029 Failed revalidation leaves an obsolete PASS
+
+**UNPATCHED** · High · [D3 command-line path](../redwood_1500/shear_average.py#L158-L172) · [Publication](../study_checks.py#L301)
+
+Create a passing synthetic study, remove the required D1–D2 CSV and simulate D3 reassessment through `--pair 3`. Validation rejected the incomplete evidence, but the old `study.json` remained visible as PASS. Direct `finish()` archived the same invalid summary. This case requires no concurrent writer.
+
+**Patch and regression test.** Apply the same invalidation policy to both paths when evidence supporting the published summary is proven invalid. Preserve the historical files. Check that neither path leaves an active PASS after the missing-CSV test and that an unrelated failed rerun preserves a valid prior study.
+
+These isolated tests used synthetic evidence and stubbed field loading. They do not establish an error in the published D1–D3 results.
 
 ## Additional initial findings
 
