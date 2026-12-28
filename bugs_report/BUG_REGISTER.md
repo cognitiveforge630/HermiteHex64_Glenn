@@ -46,6 +46,8 @@ All entries were discovered on 2026-12-27; exact times unavailable. Corrective a
 | BUG-040 | Follow-up | High | [Scalar inputs silently populate all free DOFs](#bug-040-scalar-inputs-silently-populate-all-free-dofs) | Validate vector shape before expansion. | **UNPATCHED**. Reproduced in direct operator calls. |
 | BUG-041 | Follow-up | Critical | [Support stress maps can miss interior stresses](#bug-041-support-stress-maps-can-miss-interior-stresses) | Use the 1,387-point evaluation for published stress maps. | **UNPATCHED**. Visualization limitation reproduced on one synthetic element. |
 | BUG-042 | Follow-up | High | [Longitudinal shear can change while convergence passes](#bug-042-longitudinal-shear-can-change-while-convergence-passes) | Check the shear resultant at corresponding points across meshes. | **UNPATCHED**. Coverage limitation reproduced in synthetic comparison and replay. |
+| BUG-043 | Follow-up | High | [Pairwise eligibility can hide a stress drop](#bug-043-pairwise-eligibility-can-hide-a-stress-drop) | Retain eligibility across all three densities at each common point. | **UNPATCHED**. Reproduced with synthetic fields and pair replay. |
+| BUG-044 | Follow-up | High | [Refinement introduces points missing from the first comparison](#bug-044-refinement-introduces-points-missing-from-the-first-comparison) | Evaluate both changes at the same one-sided D3 locations. | **UNPATCHED**. Reproduced with synthetic fields and pair replay. |
 
 ### BUG-014 Mesh-dependent clamp transition
 
@@ -348,6 +350,34 @@ The convergence screen tracks absolute YZ shear. The material screen compares th
 **Proposed patch and regression test.** Add pointwise convergence checks for the longitudinal resultant and absolute XZ shear alongside the existing YZ check. Require this example to fail resultant convergence while continuing to pass the material limit. Include a control with identical shear components on both grids.
 
 Both findings use synthetic fields. The README documents the current sampling and QoI scope. These tests do not establish an error in the published RC1 equilibrium results.
+
+### BUG-043 Pairwise eligibility can hide a stress drop
+
+**UNPATCHED** · High · [Eligibility calculation](../redwood_1500/compare.py#L41-L52)
+
+On a unit cube with 1, 8 and 64 nested elements, prescribe YZ shear in psi as follows. Integrate each field along Z after dividing by the YZ shear modulus to obtain Y displacement. Supply the corresponding Hermite slopes.
+
+| Density | Shear as a function of normalized z | At z = 0 |
+|---|---|---:|
+| D1 | `3.01 + 0.039z` | 3.01 psi |
+| D2 | `2.99 + 0.039z` | 2.99 psi |
+| D3 | `2.99 + 0.039z − 2.99(1 − 4 min(z, 0.25))` | 0 psi |
+
+At z = 0, D1 → D2 passed with a 0.6645% change. D2 → D3 excluded the 100% drop because both readings were below 3 psi. Both pairs had eligible samples elsewhere. The combined screen passed and independent pair replay found zero discrepancies.
+
+**Proposed check.** For each QoI at a common one-sided point, retain both comparisons when any of the three magnitudes reaches 3 psi. Require this case to flag the D2 → D3 drop. Test a control with all three readings below the floor.
+
+### BUG-044 Refinement introduces points missing from the first comparison
+
+**UNPATCHED** · High · [Sampling](../redwood_1500/compare.py#L20-L29) · [Physical evaluation](../redwood_1500/compare.py#L280-L288) · [Study decision](../redwood_1500/compare.py#L431-L434)
+
+D1 → D2 uses D2 sample locations. D2 → D3 uses D3 locations without revisiting D1 at newly introduced points. Within one D2 parent, the eight D3 children have 9,577 distinct coordinates, including 8,190 absent from the parent's 1,387-point schedule. These counts deduplicate coordinates only for illustration. Preserve one-sided readings during evaluation.
+
+**Reproduction.** Use the unit cube and refinement sequence from BUG-043. Set D1 shear to 50 psi. Use `50 + 0.95 P(min(2z, 1))` psi on both D2 and D3, with the Chebyshev series P from [BUG-033](#bug-033-interior-peaks-between-samples). All shear readings exceed the floor. The reported maximum changes were 1.900000% and approximately zero. Both pairs passed and replay found zero discrepancies. At the scheduled D3 point (0, 0, 0.025), the three readings were 50.000000, 51.736952 and 51.736952 psi. The first change there was **3.473904%**, above 2%.
+
+**Proposed check.** Map every D3 sample to the corresponding D2 and D1 parents on the same side. Evaluate both successive changes there using common eligibility. Require the example to fail D1 → D2 at the specified point and identical fields to pass. Keep the pairwise results available for diagnosis.
+
+These synthetic tests demonstrate limitations of the documented pairwise screen. The published RC1 checkpoints have not been evaluated against the proposed stronger three-density criterion.
 
 ## Additional initial findings
 
