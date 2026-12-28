@@ -1,5 +1,7 @@
 # Redwood 1,500 lbf tapered Hex64 study
 
+See [Textbook-based convergence and targeted refinement](CONVERGENCE.md) for the saved-field failure locator and refinement plan.
+
 Output paths are relative to [FEM_HEX64_OUTPUT_ROOT](../README.md#output-directory). Refined files are in `redwood_1500/yz_refined`.
 
 From this directory in PowerShell run
