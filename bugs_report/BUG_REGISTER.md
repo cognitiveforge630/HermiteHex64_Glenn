@@ -44,6 +44,8 @@ All entries were discovered on 2026-12-27; exact times unavailable. Corrective a
 | BUG-038 | Follow-up | High | [Invalid mesh setting selects original grid](#bug-038-invalid-mesh-setting-selects-original-grid) | Normalize and validate the mesh selection explicitly. | **UNPATCHED**. Reproduced with six settings. |
 | BUG-039 | Follow-up | High | [Six-point quadrature misses absolute shear](#bug-039-six-point-quadrature-misses-absolute-shear) | Estimate integration error and refine around sign changes. | **UNPATCHED**. Reproduced on identical synthetic fields across meshes. |
 | BUG-040 | Follow-up | High | [Scalar inputs silently populate all free DOFs](#bug-040-scalar-inputs-silently-populate-all-free-dofs) | Validate vector shape before expansion. | **UNPATCHED**. Reproduced in direct operator calls. |
+| BUG-041 | Follow-up | Critical | [Support stress maps can miss interior stresses](#bug-041-support-stress-maps-can-miss-interior-stresses) | Use the 1,387-point evaluation for published stress maps. | **UNPATCHED**. Visualization limitation reproduced on one synthetic element. |
+| BUG-042 | Follow-up | High | [Longitudinal shear can change while convergence passes](#bug-042-longitudinal-shear-can-change-while-convergence-passes) | Check the shear resultant at corresponding points across meshes. | **UNPATCHED**. Coverage limitation reproduced in synthetic comparison and replay. |
 
 ### BUG-014 Mesh-dependent clamp transition
 
@@ -317,6 +319,35 @@ In a 2,940-free-DOF quarter system, call `System.action()` and `System.precondit
 **Patch and regression test.** Require the expected vector length before assignment. Explicitly normalize or reject column vectors. Test scalars, singleton arrays, incorrect lengths and valid vectors through both operators. The isolated test used equivalent NumPy/SciPy contractions. The standard CG workflow supplies full-length vectors.
 
 Neither finding establishes an error in the published D1–D3 results.
+
+### BUG-041 Support stress maps can miss interior stresses
+
+**UNPATCHED** · Critical visualization limitation · [PSI viewer](../redwood_1500/view_psi.py#L14-L49) · [Stress operator](../redwood_1500/compare.py#L54-L80)
+
+At the 64 supports, first derivatives determine stress directly. The 192 displacement values and 768 mixed derivative DOFs can affect interior stresses without changing those support readings. Unlike BUG-033, the existing 1,387-point screen already detects the following peaks.
+
+**Reproduction.** Use one 0.125 × 0.0625 × 0.0625 in element. Initialize `v = np.zeros((8, 8, 8, 3))` and set only `v[2, 3, 3, 2] = 0.25`, the mixed YZ derivative of axial displacement. Compare `stress_maps()` with the full six-component operator at the scheduled points.
+
+| Peak (psi) | 64 supports | 1,387 samples |
+|---|---:|---:|
+| von Mises | 0 | 2,542.27 |
+| Axial compression | 0 | 2,675.25 |
+| Axial tension | 0 | 2,586.38 |
+| Absolute YZ shear | 0 | 198.74 |
+
+**Proposed patch and regression test.** Default published maps to the 1,387-point evaluation and retain a clearly labeled support-only diagnostic. Check all four displayed peaks against the sampled values above. Label the sampling method on every export.
+
+### BUG-042 Longitudinal shear can change while convergence passes
+
+**UNPATCHED** · High convergence coverage limitation · [QoI selection](../redwood_1500/compare.py#L36-L39) · [Material screen](../redwood_1500/compare.py#L133-L142)
+
+The convergence screen tracks absolute YZ shear. The material screen compares the combined YZ and XZ shear magnitude against 160 psi. Passing both screens does not establish convergence of that resultant.
+
+**Reproduction.** On a unit cube with one coarse brick and eight fine bricks, prescribe 10 psi YZ shear on both grids. Set XZ shear to 5 psi on the coarse grid and 150 psi on the fine grid using linear displacement fields. Keep the axial field unchanged with eligible tension and compression samples. The resultant increased from 11.1803 to 150.3330 psi (1,244.62%). Both material screens passed. All 11,096 eligible YZ comparisons passed and the independent QoI replay reported zero discrepancies. The saved material peaks were correct.
+
+**Proposed patch and regression test.** Add pointwise convergence checks for the longitudinal resultant and absolute XZ shear alongside the existing YZ check. Require this example to fail resultant convergence while continuing to pass the material limit. Include a control with identical shear components on both grids.
+
+Both findings use synthetic fields. The README documents the current sampling and QoI scope. These tests do not establish an error in the published RC1 equilibrium results.
 
 ## Additional initial findings
 
