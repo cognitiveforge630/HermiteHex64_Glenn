@@ -17,7 +17,7 @@ All entries were discovered on 2026-12-27; exact times unavailable. Corrective a
 | BUG-011 | 4 | Critical | Rigid-body translation could change convergence decisions. | Enforce translation invariance in stress evaluation. | Patched (reported); eight targeted tests passed for round; full replay PASS. |
 | BUG-012 | 4 | Critical | Exact 160 psi material boundary could be incorrectly rejected. | High-precision material-boundary evaluation. | Patched (reported); eight targeted tests passed for round; full replay PASS. |
 | BUG-013 | 4 | Critical | Near-zero denominator handling could suppress infinite percentage changes. | Correct zero-denominator handling. | Patched (reported); eight targeted tests passed for round; full replay PASS. |
-| BUG-014 | Follow-up | High | [Mesh-dependent clamp transition](#bug-014-mesh-dependent-clamp-transition) in the Redwood study may affect convergence. | Compare against a fixed interface at Z = −1 in. | **UNPATCHED**. Support positions reproduced. QoI impact unknown. |
+| BUG-014 | Follow-up | High | [Mesh-dependent clamp transition](#bug-014-mesh-dependent-clamp-transition) in the Redwood study may affect convergence. | Compare against a fixed interface at Z = −1 in. | **UNVERIFIED AS A DEFECT / UNPATCHED**. Support-mask behavior reproduced; unintended restraint and published-study impact not established. |
 | BUG-015 | Follow-up | Critical | [PASS with zero eligible samples](#bug-015-pass-with-zero-eligible-samples) | Require eligible samples for each required QoI in both pairs. | **UNPATCHED**. Reproduced with synthetic archives. |
 | BUG-016 | Follow-up | Critical | [Incomplete uniform refinement](#bug-016-incomplete-uniform-refinement) | Verify beam subdivisions for the uniform study. | **UNPATCHED**. Reproduced in parent validation. |
 | BUG-017 | Follow-up | High | [Rounding at the 2% limit](#bug-017-rounding-at-the-2-limit) | Preserve exact arithmetic through the decision. | **UNPATCHED**. Both decision reversals reproduced. |
@@ -55,9 +55,9 @@ All entries were discovered on 2026-12-27; exact times unavailable. Corrective a
 
 ### BUG-014 Mesh-dependent clamp transition
 
-**UNPATCHED** · 2026-12-27 · [Redwood support mask](../redwood_1500/hex64.py#L77-L81)
+**UNVERIFIED AS A DEFECT / UNPATCHED** · 2026-12-27 · [Redwood support mask](../redwood_1500/hex64.py#L77-L81)
 
-The documented `z < -1` rule leaves the support plane at Z = −1 in free of Dirichlet constraints. If the entire stub below that plane is intended to remain immobile, the final element below it can still deform. Its transition width changes with refinement.
+The documented `z < -1` rule releases the support plane at Z = −1 in from the fully fixed Redwood support mask (separate symmetry constraints may apply). The geometric VTK tags retain Y-only restraints on the outer Y faces, but the actual Redwood solver replaces those restraints with tapered Y-bearing springs, as documented in the README. Thus the release is not by itself evidence of a defect. If a fully fixed interface at Z = −1 was intended instead, the final element below it can still deform and its transition width changes with refinement. Archived D1–D3 effective restraints and the numerical impact of an alternative interface have not been independently verified. Do not count this as a confirmed study-changing defect.
 
 To reproduce, apply `support()` and `free_mask()` to uniform stub grids from −3 to 0 in with 12, 24 and 48 elements. The last fully fixed support lies at −1.083333, −1.041667 and −1.020833 in respectively. The first free plane stays at −1 in.
 
