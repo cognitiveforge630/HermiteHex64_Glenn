@@ -38,23 +38,24 @@ def fingerprint(m, *, previous=False):
     require(len(m.axes) == 3 and all(
         np.array_equal(axis, np.unique(column)) for axis, column in zip(m.axes, m.xyz.T)
     ), "Solver axes disagree with mesh coordinates")
-    source = checks.prior_source_id(_SOURCE) if previous else _SOURCE
-    if source is None:
-        return None
-    d = sha256((source + _PARAMETERS).encode())
-    for a in (m.xyz, m.cells, m.free):
-        d.update(a.tobytes())
+    def identity(source, include_axes):
+        d = sha256((source + _PARAMETERS).encode())
+        for a in (m.xyz, m.cells, m.free):
+            d.update(a.tobytes())
+        if include_axes:
+            for axis in m.axes:
+                d.update(axis.tobytes())
+        return d.hexdigest()
+
     if not previous:
-        for axis in m.axes:
-            d.update(axis.tobytes())
-    if previous:
-        older = checks.prior_source_id(source)
-        if older:
-            legacy = sha256((older + _PARAMETERS).encode())
-            for a in (m.xyz, m.cells, m.free):
-                legacy.update(a.tobytes())
-            return (d.hexdigest(), legacy.hexdigest())
-    return d.hexdigest()
+        return identity(_SOURCE, True)
+    # Only the last revision and newer include the axes in their digest.
+    keys = []
+    source = checks.prior_source_id(_SOURCE)
+    while source is not None:
+        keys.append(identity(source, not keys))
+        source = checks.prior_source_id(source)
+    return tuple(keys)
 
 
 def field_shape(m):
@@ -116,7 +117,11 @@ def save(m, i, interval):
             )
 
     u, info = cg(A, b, M=P, rtol=1e-10, maxiter=20000, callback=progress)
-    residual = np.linalg.norm(A @ u - b) / np.linalg.norm(b)
+    imbalance = A @ u - b
+    residual = np.linalg.norm(imbalance) / norm
+    scaled = checks.check_scaled_residual(system, imbalance)
+    del imbalance
+    print("Preconditioned relative residual", scaled, flush=True)
     require(info == 0 and residual <= 1e-8, f"CG stopped {info}, residual {residual}")
     if __package__:
         from .fast import reconstruct
@@ -161,10 +166,8 @@ def load(i):
         else:
             from fast import PARITY
         checks.check_constraints(v, m.axes, hex64, PARITY)
-        # Legacy fields are restricted to the exact previously audited digests.
-        # New-format fields must prove equilibrium rather than trust metadata.
-        if "version" in data:
-            checks.verify_equilibrium(v, System(m.axes, quarter=True))
+        # Apply both residual checks even to allowlisted historical fields.
+        checks.verify_equilibrium(v, System(m.axes, quarter=True), scaled=True)
     return m, v
 
 

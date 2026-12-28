@@ -35,10 +35,10 @@ def inspect_stress(stress, reference, limits):
     return near, maxima, values
 
 
-def factors(width, offset, size, line=None):
+def factors(width, offset, size, line=None, *, nodes=None):
     result = []
-    for n in (11, 4):
-        t = np.linspace(0, 1, n) if n == 11 else np.arange(4)/3
+    grids = (np.linspace(0, 1, 11), np.arange(4)/3) if nodes is None else (nodes,)
+    for t in grids:
         axes = []
         for h, d, k in zip(width, offset, size):
             x = (d + k*t)/h
@@ -58,7 +58,8 @@ def primary(jets, plan):
     """Contract X, Y, Z in order, sharing the undifferentiated prefixes."""
     b = len(jets)
     a = jets.reshape(b,8,8*8*3)
-    out = np.empty((b,1387,6))
+    if len(plan) != 1:
+        out = np.empty((b,1387,6))
     for (x,dx),(y,dy),(z,dz) in plan:
         n = len(x)
         def finish(matrix, field):
@@ -71,6 +72,8 @@ def primary(jets, plan):
                            gy[...,0]+gx[...,1],gz[...,1]+gy[...,2],
                            gz[...,0]+gx[...,2]),axis=-1)
         stress = strain.reshape(b,-1,6) @ D.T
+        if len(plan) == 1:
+            return stress
         if n == 11:
             out[:,:1331] = stress
         else:
@@ -101,7 +104,7 @@ def reference(mesh, field, ids, plan):
         s[:,:,3] = D[3,3]*(X[:,:,1]+Y[:,:,0])
         s[:,:,4] = D[4,4]*(Y[:,:,2]+Z[:,:,1])
         s[:,:,5] = D[5,5]*(Z[:,:,0]+X[:,:,2])
-        if n == 4:
+        if n == 4 and len(plan) != 1:
             interior = np.ones((4,4,4),bool)
             interior[::3,::3,::3] = False
             s = s[:,interior.ravel()]

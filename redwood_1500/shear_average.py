@@ -13,21 +13,35 @@ else:
 from threadpoolctl import threadpool_limits
 
 
-def means(mesh, field, order):
+if __package__:
+    from . import compare as model
+else:
+    import compare as model
+
+
+def means(mesh, field, order, *, details=False):
     # Integrate the magnitude before averaging so opposite signs cannot cancel.
     x, w = np.polynomial.legendre.leggauss(order)
     pts = np.indices((order,) * 3).reshape(3, -1).T
     weights = w[pts].prod(axis=1) / 8
     out = np.full(len(mesh.cells), np.nan)
+    resolved = np.zeros(len(mesh.cells),bool)
     for h, group in mesh.groups:
         ids = group[mesh.beam[group]]
         if not len(ids):
             continue
         op = operator((x[pts] + 1) / 2, h)[:, 1::2].copy()
-        for start in range(0, len(ids), 1024):
-            batch = ids[start : start + 1024]
-            out[batch] = abs(local(mesh, field, batch) @ op) @ weights
+        plan = model.tensor.factors(h,np.zeros(3),h,nodes=model.integration.NODES)
+        for start in range(0, len(ids), 128):
+            batch = ids[start : start + 128]
+            jets = local(mesh,field,batch)
+            low = abs(jets @ op) @ weights
+            high = model.tensor.primary(jets,plan)[...,4]
+            out[batch], resolved[batch] = model.integration.integrate(low,high)
     require(np.isfinite(out[mesh.beam]).all(), "Incomplete integration")
+    if details:
+        return out,resolved
+    require(resolved[mesh.beam].all(), "Unresolved shear integration")
     return out
 
 
@@ -43,7 +57,7 @@ else:
     from hex64 import LOAD
 
 
-def volume_means(base, level):
+def volume_means(base, level, *, details=False):
     m, v = load(level)
     ids = np.flatnonzero(m.beam)
     parent = ids if level == 1 else parents(base, m, ratio=2**(level-1))[1]
@@ -55,12 +69,17 @@ def volume_means(base, level):
     cells = np.flatnonzero(base.beam)
     weights = np.bincount(parent, volume, minlength=len(base.cells))[cells]
     np.testing.assert_allclose(weights, base.h[cells].prod(axis=1), rtol=1e-12, atol=0)
+    values, resolved = means(m,v,6,details=True)
+    valid = np.bincount(parent[~resolved[ids]],minlength=len(base.cells))[cells] == 0
     result = (
-        np.bincount(parent, volume * means(m, v, 6)[ids], minlength=len(base.cells))[
+        np.bincount(parent, volume * values[ids], minlength=len(base.cells))[
             cells
         ]
         / weights
     )
+    if details:
+        return result,valid
+    require(valid.all(), "Unresolved shear integration")
     return result
 
 
@@ -85,22 +104,26 @@ def assess(level, output=None, *, workers=0):
         outside = int((failures & ~in_patch(m, ids)).sum())
     cells = np.flatnonzero(base.beam)
     region = in_patch(base, cells)
-    a, b = [volume_means(base, i) for i in (level - 1, level)]
+    (a,ok_a), (b,ok_b) = [volume_means(base,i,details=True) for i in (level-1,level)]
+    resolved = ok_a & ok_b
     eligible, pct = screen(a, b)
+    eligible &= resolved
+    pct[~resolved] = np.nan
     np.savetxt(
         str(prefix) + "_shear_average.csv",
-        np.c_[cells, base.lo[cells], region, a, b, eligible, pct],
+        np.c_[cells, base.lo[cells], region, a, b, eligible, pct, ok_a, ok_b],
         delimiter=",",
         fmt="%.14g",
-        header="D1_id,x,y,z,patch,old_mean_abs_psi,new_mean_abs_psi,eligible,pct",
+        header="D1_id,x,y,z,patch,old_mean_abs_psi,new_mean_abs_psi,eligible,pct,old_resolved,new_resolved",
         comments="",
     )
     passed = strict_pass(report) and pair_status(report) != "INSUFFICIENT_DATA"
-    maximum = float(pct[region].max()) if region.any() else None
+    maximum = float(pct[region].max()) if region.any() and resolved[region].all() else None
     report.update(
         load_lbf=LOAD,
         outside_shear_failures=outside,
         used_patch_average=False,
+        unresolved_volumes=int((~resolved).sum()),
         patch_eligible=int(eligible[region].sum()),
         patch_max_pct="infinite" if maximum == np.inf else maximum,
         qoi_pass=passed,
@@ -141,8 +164,7 @@ def finish(output=None):
             raise SystemExit(2)
         return status
     # Revalidate the fields themselves, including the first pair on a D3-only run.
-    for level in (1, 2, 3):
-        load(level)
+    states = [load(level) for level in (1,2,3)]
     pairs = []
     for i in (2, 3):
         name = f"D{i - 1}_D{i}.json"
@@ -156,11 +178,12 @@ def finish(output=None):
                 from uuid import uuid4
                 prior.replace(RESULTS / f"study.invalid-{uuid4().hex}.json")
             raise
+    common = model.coverage_checks.common(model,states,output)
     require(all(r["stamp"] == pair_stamp(i) for i, r in enumerate(pairs, 2)),
             "Inputs changed during final verification")
-    status = study_status(pairs)
+    status = study_status(pairs,common)
     (output / "study.json").write_text(
-        json.dumps(dict(status=status, verification="PENDING", verified_pass=False, pairs=pairs), indent=2)
+        json.dumps(dict(status=status, common_d3=common, verification="PENDING", verified_pass=False, pairs=pairs), indent=2)
     )
     print("Three-density project screen", status)
     return status

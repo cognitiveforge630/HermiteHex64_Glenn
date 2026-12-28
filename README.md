@@ -136,7 +136,7 @@ The launcher verifies and reuses compatible checkpoints; otherwise it solves the
 
 ## Convergence
 
-**PASS — zero failed beam elements in both comparisons.** Each fine beam cell contributes 1,387 one-sided locations per QoI. Both readings are retained if either magnitude reaches 3 PSI. Only locations below 3 PSI on both meshes are excluded by the eligibility floor; this is a numerical-noise screening policy, not proof that every excluded value is noise. The stub is excluded. No clamp exemption and no averaging override are used. The maximum relative change from the coarse field must be ≤2% at every eligible location.
+**Historical pairwise result.** The study reported zero failed beam elements in both comparisons. The [additional validation checks](redwood_1500/README.md#additional-validation-in-the-follow-up-revision) have not been run on the production fields. Each fine beam cell contributes 1,387 one-sided locations per QoI. Both readings are retained if either magnitude reaches 3 PSI. Only locations below 3 PSI on both meshes are excluded by the eligibility floor; this is a numerical-noise screening policy, not proof that every excluded value is noise. The stub is excluded. No clamp exemption and no averaging override are used. The maximum relative change from the coarse field must be ≤2% at every eligible location.
 
 | QoI | D1 → D2 maximum | D2 → D3 maximum | Result |
 |---|---:|---:|---|

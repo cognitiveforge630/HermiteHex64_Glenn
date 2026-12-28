@@ -106,7 +106,26 @@ _ROUND6_SOURCE_PAIRS = {'87e4b74f3b1d93418c4e2f3d62bf96e8437df0a208b7a15d10b975d
 _ROUND6_SOURCE_PAIRS["40c0f1adcbccada0c779664de37d5bfa52f7b31efaafd68cf4e3bd9ef0e37ccd"] = "820abacf77a2263ca44c78f6bc9318ce6eabb22b222e17cbcf1f8c26304bad3f"
 
 
-def verify_equilibrium(v, system):
+_ROUND6_SOURCE_PAIRS["71a196c9739768677ef5065449946013cd3e6b92e222ce23706321ba9392e00e"] = "40c0f1adcbccada0c779664de37d5bfa52f7b31efaafd68cf4e3bd9ef0e37ccd"
+
+
+def check_scaled_residual(system, imbalance):
+    """Redwood provisional energy-norm screen, pending production calibration."""
+    load = system.b
+    denominator = float(load @ system.precondition(load))
+    numerator = float(imbalance @ system.precondition(imbalance))
+    if not (np.isfinite(denominator) and denominator > 0
+            and np.isfinite(numerator) and numerator >= 0):
+        raise ValueError("Invalid preconditioned residual norm")
+    if numerator == 0 and np.any(imbalance):
+        raise ValueError("Degenerate preconditioned residual norm")
+    scaled = np.sqrt(numerator / denominator)
+    if scaled > 1e-8:
+        raise ValueError(f"Preconditioned relative residual {scaled} exceeds 1e-8")
+    return scaled
+
+
+def verify_equilibrium(v, system, *, scaled=False):
     """Recompute the quarter-system residual; a self-reported digest is not proof."""
     nx, ny, nz, nc = system.free.shape
     q = v[:nx, :ny, :nz, :nc]
@@ -116,15 +135,18 @@ def verify_equilibrium(v, system):
     norm = np.linalg.norm(system.b)
     if not np.isfinite(norm) or norm <= 0:
         raise ValueError("Invalid load norm")
-    residual = np.linalg.norm(system.action(u) - system.b) / norm
+    imbalance = system.action(u) - system.b
+    residual = np.linalg.norm(imbalance) / norm
     if not np.isfinite(residual) or residual > 1e-8:
         raise ValueError(f"Checkpoint equilibrium residual {residual} exceeds tolerance")
+    if scaled:
+        check_scaled_residual(system, imbalance)
     return residual
 
 
 def pair_names(level):
     pair = f"D{level-1}_D{level}"
-    names = ["study.json", "report.json", pair + ".json", pair + ".npz",
+    names = ["study.json", "common_d3.gz", "report.json", pair + ".json", pair + ".npz",
              pair + ".csv", pair + "_shear_average.csv"]
     names.extend(f"{pair}_{field}.png" for field in ("tension", "compression", "shear"))
     if level == 2:
@@ -408,11 +430,11 @@ def _line_derivative(data, t, width, values_only):
     return sum(d*a + s*b for d,s,a,b in zip(differences, slopes, g[::2], g[1::2]))
 
 
-def precise_stress(jets, width, offset, size, point, D, affine, *, rational=False):
+def precise_stress(jets, width, offset, size, point, D, affine, *, rational=False, scheduled=True):
     """Recover all signed stresses at the original one-sided physical point."""
     widths = [Fraction(float(x)) for x in width]
     coords = [(Fraction(float(d)) + Fraction(float(k)) *
-               Fraction(float(t)).limit_denominator(10))/w
+               (Fraction(float(t)).limit_denominator(10) if scheduled else Fraction(float(t))))/w
               for w,d,k,t in zip(widths, offset, size, point)]
     shapes = [_exact_line(t,w)[0] for t,w in zip(coords,widths)]
 

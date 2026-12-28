@@ -2,6 +2,11 @@
 """Compare every matching one-sided beam sample BEFORE taking maxima."""
 
 import argparse
+import sys
+if __package__:
+    from . import coverage_checks, integration
+else:
+    import coverage_checks, integration
 import json
 from hashlib import sha256
 from pathlib import Path
@@ -124,7 +129,8 @@ def verify_coverage(m, ids, seen, expected=1):
     )
 
 
-_SOURCES = tuple(Path(mod) for mod in (__file__, tensor.__file__, checks.__file__))
+_SOURCES = tuple(Path(mod) for mod in (__file__, tensor.__file__, checks.__file__,
+                                      coverage_checks.__file__, integration.__file__))
 _IMPORTED = tuple(path.read_bytes() for path in _SOURCES)
 
 
@@ -242,6 +248,19 @@ def verify_decisions(old_ref, new_ref, old, new, eligible, pct, recheck, decisio
 
 def validate_pair(root, level, report, mesh, stamp, points, references):
     passed = checks.validate_pair(root, level, report, mesh, stamp, points, references)
+    extra = report["interior"]
+    limits = dict(REFERENCES, change_pct=LIMIT)
+    require(set(extra["peaks"]) == set(limits), "Missing interior screen")
+    for key, item in extra["peaks"].items():
+        maximum = item["maximum"]
+        unbounded = key == "change_pct" and maximum == "infinite"
+        require((unbounded or (isinstance(maximum, (int,float)) and np.isfinite(maximum) and maximum >= 0))
+                and item["failed"] is (unbounded or maximum > limits[key])
+                and 0 <= item["element"] < len(mesh.beam) and mesh.beam[item["element"]]
+                and len(item["local"]) == 3 and all(0 <= t <= 1 for t in item["local"]),
+                "Invalid interior peak")
+    require(extra["passed"] is (not any(v["failed"] for v in extra["peaks"].values())),
+            "Contradictory interior decision")
     with np.load(root / f"D{level-1}_D{level}.npz") as data:
         require("eligible_bits" in data, "Missing point eligibility evidence")
         flags, failures = data["eligible_bits"], data["failed_bits"]
@@ -300,7 +319,8 @@ def summarize_shear(left, right, yz_eligible):
 
 
 def pair_status(report):
-    if report.get("failed_cells", 0) or not report["within_references"]:
+    if (report.get("failed_cells", 0) or not report["within_references"]
+            or not report.get("interior", {}).get("passed", True)):
         return "FAIL"
     if any(report[name]["eligible"] == 0 for name in FIELDS):
         return "INSUFFICIENT_DATA"
@@ -466,7 +486,9 @@ def compare(level, output=None, *, workers=0):
         item["status"] = ("FAIL" if item["failed"] else
                           "PASS" if item["eligible"] else "INSUFFICIENT_DATA")
     supplemental["signed_yz"]["reversals"] = reversals
+    interior = coverage_checks.interior(sys.modules[__name__], (a,u), (b,v))
     report = dict(
+        interior=interior,
         supplemental_shear=supplemental,
         pair=prefix.name,
         tensor_workers=workers,
@@ -522,10 +544,12 @@ def compare(level, output=None, *, workers=0):
     return report
 
 
-def study_status(reports):
+def study_status(reports, common=None):
     """Combine validated pointwise decisions with both material screens."""
     require([r["pair"] for r in reports] == ["D1_D2", "D2_D3"], "Missing density pair")
     states = [pair_status(r) for r in reports]
+    if common is not None:
+        states.append(common["status"])
     return "FAIL" if "FAIL" in states else (
         "INSUFFICIENT_DATA" if "INSUFFICIENT_DATA" in states else "PASS")
 
@@ -549,9 +573,10 @@ if __name__ == "__main__":
                 from mesh import read
             for i, r in enumerate(reports, 2):
                 validate_pair(output, i, r, read(i), pair_stamp(i), POINTS, REFERENCES)
-            status = study_status(reports)
+            common = coverage_checks.common(sys.modules[__name__], [load(i) for i in (1,2,3)], output)
+            status = study_status(reports, common)
             (output / "report.json").write_text(
-                json.dumps(dict(status=status, pairs=reports), indent=2)
+                json.dumps(dict(status=status, pairs=reports, common_d3=common), indent=2)
             )
         require(all(r["stamp"] == pair_stamp(i) for i, r in zip(levels, reports)),
                 "Inputs changed before publication")

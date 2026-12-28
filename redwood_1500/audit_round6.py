@@ -118,10 +118,13 @@ def _verify(c,root):
                         or report["load_lbf"] != 1500):
                     raise ValueError("Inconsistent study metadata: "+name)
                 errors += r5.replay(c,root,i,False)
+        common = c.coverage_checks.common(c,[verified(i) for i in (1,2,3)],root,replay=True)
+        if common != study["common_d3"]:
+            raise ValueError("Three-density summary mismatch")
     finally:
         c.load = load
     if (snapshot != summary.read_bytes() or stamps != [c.pair_stamp(i) for i in (2,3)]
-            or study["status"] != c.study_status(study["pairs"])):
+            or study["status"] != c.study_status(study["pairs"],common)):
         raise ValueError("Changed or contradictory study")
     if errors:
         raise SystemExit(f"Review {errors} cell-component discrepancies")

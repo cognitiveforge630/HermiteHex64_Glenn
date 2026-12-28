@@ -12,7 +12,7 @@ The launcher uses the same refined VTK meshes, FEM_MICROMESH_ROOT, one-inch bila
 
 See redwood_1500/yz_refined/D1_D2.json and D2_D3.json. The launcher stops before D3 if the first pair misses either screen. study.json combines both pairs. Both passed and qoi_pass require zero eligible pointwise failures in all three components, including the clamp. within_references checks sampled stresses independently. Both must pass for both pairs. Run python view_psi.py --level 2 for element maxima over all 1,387 scheduled samples. Values between samples can exceed these maxima.
 
-Every fine beam cell contributes 1,387 one-sided samples including all Hermite supports. Retain both values if either magnitude reaches 3 psi. At most 2% relative change from the coarser value is accepted. One failure anywhere fails the pair. The D1-volume absolute shear averages use six Gauss points per axis per cell for diagnosis only. They never change acceptance. The NPZ retains packed failure bits and the CSV lists failed element IDs.
+Every fine beam cell contributes 1,387 one-sided samples including all Hermite supports. Retain both values if either magnitude reaches 3 psi. At most 2% relative change from the coarser value is accepted. One failure anywhere fails the pair. D1-volume absolute shear averages are diagnostic. The integration compares six and eight Gauss points per axis and subdivides suspect cells using Bernstein bounds. A cell that exceeds the 256-split budget without reaching 0.0001 psi accuracy makes its volume unresolved. Check the resolution flags before using a mean. They never change acceptance. The NPZ retains packed failure bits and the CSV lists failed element IDs.
 
 The independent calculation checks XX, YY, ZZ, XY, YZ and XZ at each sample on both sides before the material screen. Keep the pair JSON, NPZ and failed-cell CSV together. Even a passing pair requires the CSV header. The final check reloads the three fields, reconciles the point counts and failure bits, and compares the saved peaks against the project references. A missing or inconsistent file invalidates the report.
 
@@ -20,6 +20,15 @@ To refresh comparisons from verified checkpoints without a new solve, run these 
 
     python shear_average.py --pair 2
     python shear_average.py --pair 3
+
+## Additional validation in the follow-up revision
+
+The earlier published results predate these checks. Preserve historical evidence separately. Production calibration and verification remain pending.
+
+- Solver saves and checkpoint loads require both the ordinary and preconditioned relative residuals to be at most 1e-8. The preconditioned threshold is provisional. An exception leaves the previous checkpoint in place.
+- Each pair retains the original 1,387-location results. Its overall status also requires the `interior` check. This checks 8 × 8 × 8 Gauss points per fine beam cell and refines around the strongest observed change and each rated material peak for seven steps. This search can miss other extrema. The original viewer and pair CSV still describe the scheduled samples only.
+- The combined study also checks both successive changes at every one-sided D3 scheduled point. A component reaching 3 psi on any level activates both comparisons. Zero to zero counts as unchanged. Zero to positive counts as infinite. A change above 2% fails. Read the overall `status` in `study.json` even when both individual pair reports pass.
+- Keep `common_d3.gz` with the study. Each record contains a little-endian int64 D3 element ID followed by three sets of three 174-byte packed bit arrays. The sets are eligibility, D1–D2 failures and D2–D3 failures. Each uses the tension, compression and shear order and the original sample order with high bit first. Replay checks the records, digest and summary. The new calculations increase runtime and storage.
 
 ## Reading new results
 

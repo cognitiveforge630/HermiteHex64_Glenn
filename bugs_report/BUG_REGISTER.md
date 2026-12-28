@@ -15,7 +15,16 @@ All entries were discovered on 2026-12-27; exact times unavailable. Corrective a
 | 030–031, 040–041, 046 | [Operator](../redwood_1500/hex64.py) checks input shape, domain and storage. [PSI maps](../redwood_1500/view_psi.py) include all 1,387 samples. Tests compare force vectors with Numba enabled and reproduce the mixed-derivative peak. Other solver variants still require separate review. |
 | 034, 042 | [Supplemental shear diagnostics](../redwood_1500/compare.py) report direction reversals and signed YZ, absolute XZ and resultant changes. These independent indicators leave the original acceptance criteria unchanged. |
 
-See [follow-up tests](../redwood_1500/test_repairs.py) and [Redwood tests](../redwood_1500/test_hex64.py). The five open follow-ups are 032, 033, 039, 043 and 044. The original pairwise sampling and eligibility rules remain in force.
+See [follow-up tests](../redwood_1500/test_repairs.py) and [Redwood tests](../redwood_1500/test_hex64.py). The [five remaining regression cases](../redwood_1500/test_coverage.py) use small models. All follow-ups selected for repair now have Redwood patches. Production validation remains pending.
+
+### Additional checks before production verification
+
+| Finding | Implementation and small-model result |
+|---|---|
+| 032 | [Residual checks](../study_checks.py) retain the Euclidean test and add a provisional 1e-8 preconditioned relative limit on save and load. The 10,140-unknown Numba model rejected both perturbed fields. Corner stresses agreed within 1e-5 psi at PCG targets 1e-10 and 1e-12. D1–D3 calibration remains open. This check cannot guarantee pointwise accuracy. |
+| 033 | [Interior search](../redwood_1500/coverage_checks.py) adds 512 Gauss locations per fine cell and refines around the strongest observed peaks. The example reached approximately 162.463 psi and exceeded 2%. Finite sampling cannot certify a continuous maximum. |
+| 039 | [Shear integration](../redwood_1500/integration.py) compares orders six and eight and subdivides sign-changing cells using Bernstein bounds. The two polynomial examples agreed with their exact means to 0.0001 psi on each mesh. Unresolved estimates carry flags and are excluded from diagnostic percentage comparisons. |
+| 043–044 | [Common D3 screen](../redwood_1500/coverage_checks.py) detects the 100% drop and the 3.473904% change at locations shared by all three evaluations. The original pairwise results remain available. A combined PASS also requires the common screen and interior checks to pass. |
 
 ## Register
 
@@ -52,19 +61,19 @@ See [follow-up tests](../redwood_1500/test_repairs.py) and [Redwood tests](../re
 | BUG-029 | Follow-up | High | [Failed revalidation leaves an obsolete PASS](#bug-029-failed-revalidation-leaves-an-obsolete-pass) | Archive a disproven summary consistently across entry points. | **Patched in Redwood**. Reproduced with simulated D3 reassessment. |
 | BUG-030 | Follow-up | Critical | [Array layout can erase elastic forces](#bug-030-array-layout-can-erase-elastic-forces) | Accumulate into a contiguous output buffer and test both memory orders. | **Patched in Redwood**. Reproduced in Redwood with Python loops. |
 | BUG-031 | Follow-up | High | [Integer inputs can erase elastic forces](#bug-031-integer-inputs-can-erase-elastic-forces) | Use floating-point buffers throughout the contractions or reject integer inputs. | **Patched in Redwood**. Reproduced in Redwood with Python loops. |
-| BUG-032 | Follow-up | Critical | [Global residual can miss local stress errors](#bug-032-global-residual-can-miss-local-stress-errors) | Add a scaled residual check and test stress stability across solver tolerances. | **UNPATCHED**. Reproduced with deliberately perturbed fields. |
-| BUG-033 | Follow-up | High | [Interior peaks between samples](#bug-033-interior-peaks-between-samples) | Add interior extrema checks to the sampled screens. | **UNPATCHED**. Sampling limitation reproduced on a synthetic field. |
+| BUG-032 | Follow-up | Critical | [Global residual can miss local stress errors](#bug-032-global-residual-can-miss-local-stress-errors) | Add a scaled residual check and test stress stability across solver tolerances. | **Patched in Redwood**. Reproduced with deliberately perturbed fields. |
+| BUG-033 | Follow-up | High | [Interior peaks between samples](#bug-033-interior-peaks-between-samples) | Add interior extrema checks to the sampled screens. | **Patched in Redwood**. Sampling limitation reproduced on a synthetic field. |
 | BUG-034 | Follow-up | High | [Shear reversal passes the magnitude screen](#bug-034-shear-reversal-passes-the-magnitude-screen) | Track signed YZ change and eligible reversals alongside magnitude. | **Patched in Redwood**. QoI limitation reproduced on synthetic fields. |
 | BUG-035 | Follow-up | Medium | [CSV rounding hides a threshold exceedance](#bug-035-csv-rounding-hides-a-threshold-exceedance) | Export round-trip precision and explicit component decisions. | **Patched in Redwood**. Reproduced with the CSV format. |
 | BUG-036 | Follow-up | Critical | [Comparison stamp can misidentify loaded code](#bug-036-comparison-stamp-can-misidentify-loaded-code) | Bind the stamp to imported code and reject source changes. | **Patched in Redwood**. Reproduced in two isolated sessions. |
 | BUG-037 | Follow-up | High | [Checkpoint published after mesh replacement](#bug-037-checkpoint-published-after-mesh-replacement) | Recheck the external mesh before invalidating evidence or publishing. | **Patched in Redwood**. Reproduced with a simulated mesh reader. |
 | BUG-038 | Follow-up | High | [Invalid mesh setting selects original grid](#bug-038-invalid-mesh-setting-selects-original-grid) | Normalize and validate the mesh selection explicitly. | **Patched in Redwood**. Reproduced with six settings. |
-| BUG-039 | Follow-up | High | [Six-point quadrature misses absolute shear](#bug-039-six-point-quadrature-misses-absolute-shear) | Estimate integration error and refine around sign changes. | **UNPATCHED**. Reproduced on identical synthetic fields across meshes. |
+| BUG-039 | Follow-up | High | [Six-point quadrature misses absolute shear](#bug-039-six-point-quadrature-misses-absolute-shear) | Estimate integration error and refine around sign changes. | **Patched in Redwood**. Reproduced on identical synthetic fields across meshes. |
 | BUG-040 | Follow-up | High | [Scalar inputs silently populate all free DOFs](#bug-040-scalar-inputs-silently-populate-all-free-dofs) | Validate vector shape before expansion. | **Patched in Redwood**. Reproduced in direct operator calls. |
 | BUG-041 | Follow-up | Critical | [Support stress maps can miss interior stresses](#bug-041-support-stress-maps-can-miss-interior-stresses) | Use the 1,387-point evaluation for published stress maps. | **Patched in Redwood**. Visualization limitation reproduced on one synthetic element. |
 | BUG-042 | Follow-up | High | [Longitudinal shear can change while convergence passes](#bug-042-longitudinal-shear-can-change-while-convergence-passes) | Check the shear resultant at corresponding points across meshes. | **Patched in Redwood**. Coverage limitation reproduced in synthetic comparison and replay. |
-| BUG-043 | Follow-up | High | [Pairwise eligibility can hide a stress drop](#bug-043-pairwise-eligibility-can-hide-a-stress-drop) | Retain eligibility across all three densities at each common point. | **UNPATCHED**. Reproduced with synthetic fields and pair replay. |
-| BUG-044 | Follow-up | High | [Refinement introduces points missing from the first comparison](#bug-044-refinement-introduces-points-missing-from-the-first-comparison) | Evaluate both changes at the same one-sided D3 locations. | **UNPATCHED**. Reproduced with synthetic fields and pair replay. |
+| BUG-043 | Follow-up | High | [Pairwise eligibility can hide a stress drop](#bug-043-pairwise-eligibility-can-hide-a-stress-drop) | Retain eligibility across all three densities at each common point. | **Patched in Redwood**. Reproduced with synthetic fields and pair replay. |
+| BUG-044 | Follow-up | High | [Refinement introduces points missing from the first comparison](#bug-044-refinement-introduces-points-missing-from-the-first-comparison) | Evaluate both changes at the same one-sided D3 locations. | **Patched in Redwood**. Reproduced with synthetic fields and pair replay. |
 | BUG-045 | Follow-up | Critical | [Solver axes can change without changing the fingerprint](#bug-045-solver-axes-can-change-without-changing-the-fingerprint) | Validate and fingerprint the axes used by the operator before solving and publishing. | **Patched in Redwood**. Reproduced in two small solves. |
 | BUG-046 | Follow-up | High | [Direct solver accepts an incorrect load plane](#bug-046-direct-solver-accepts-an-incorrect-load-plane) | Validate the study domain, support planes and traction location at construction. | **Patched in Redwood**. Reproduced with four equal-volume domains. |
 | BUG-047 | Follow-up | High | [Standalone comparison removes replay evidence](#bug-047-standalone-comparison-removes-replay-evidence) | Archive superseded artifacts and publish complete pair metadata. | **Patched in Redwood**. Reproduced in a successful synthetic comparison. |
@@ -239,7 +248,7 @@ The contraction and accumulation buffers inherit the input dtype. Integer buffer
 
 ### BUG-032 Global residual can miss local stress errors
 
-**UNPATCHED** · Critical validation weakness · [PCG acceptance](../redwood_1500/solve.py#L96-L99) · [Equilibrium check](../study_checks.py#L102-L115) · [Element operator](../redwood_1500/hex64.py)
+**Patched in Redwood** · Critical validation weakness · [PCG acceptance](../redwood_1500/solve.py#L96-L99) · [Equilibrium check](../study_checks.py#L102-L115) · [Element operator](../redwood_1500/hex64.py)
 
 The Euclidean residual combines contributions from displacement and derivative equations with different physical units and scales. A small global residual alone does not establish local stress accuracy. In this test, even a field below the requested 1e-10 target crossed the 3 psi eligibility floor after a deliberately constructed perturbation.
 
@@ -259,7 +268,7 @@ All three fields passed the 1e-8 equilibrium check. The large perturbation excee
 
 ### BUG-033 Interior peaks between samples
 
-**UNPATCHED** · High · Sampling limitation · [Sample generation](../redwood_1500/compare.py#L20-L30)
+**Patched in Redwood** · High · Sampling limitation · [Sample generation](../redwood_1500/compare.py#L20-L30)
 
 A synthetic one-parent, eight-child comparison passed both screens and independent QoI replay at all 11,096 scheduled shear samples. The coarse YZ shear was 157 psi and XZ shear was zero. The fine field exceeded both limits between samples.
 
@@ -320,7 +329,7 @@ No impact on the published RC1 study was established for these three findings. T
 
 ### BUG-039 Six-point quadrature misses absolute shear
 
-**UNPATCHED** · High · [Shear integration](../redwood_1500/shear_average.py#L10-L29) · [Volume averages](../redwood_1500/shear_average.py#L40-L59)
+**Patched in Redwood** · High · [Shear integration](../redwood_1500/shear_average.py#L10-L29) · [Volume averages](../redwood_1500/shear_average.py#L40-L59)
 
 On the unit cube, prescribe YZ shear in psi as `a + 50 P6(2z − 1)`, where P6 is the sixth Legendre polynomial. Integrate shear divided by the YZ shear modulus along Z to obtain Y displacement. Supply the corresponding physical slopes and sample the same field on 1, 8 and 64 uniform bricks. Compare the volume-weighted six-point-per-axis result with the exact mean magnitude obtained by splitting the integral at the stress zeros.
 
@@ -374,7 +383,7 @@ Both findings use synthetic fields. The README documents the current sampling an
 
 ### BUG-043 Pairwise eligibility can hide a stress drop
 
-**UNPATCHED** · High · [Eligibility calculation](../redwood_1500/compare.py#L41-L52)
+**Patched in Redwood** · High · [Eligibility calculation](../redwood_1500/compare.py#L41-L52)
 
 On a unit cube with 1, 8 and 64 nested elements, prescribe YZ shear in psi as follows. Integrate each field along Z after dividing by the YZ shear modulus to obtain Y displacement. Supply the corresponding Hermite slopes.
 
@@ -390,7 +399,7 @@ At z = 0, D1 → D2 passed with a 0.6645% change. D2 → D3 excluded the 100% dr
 
 ### BUG-044 Refinement introduces points missing from the first comparison
 
-**UNPATCHED** · High · [Sampling](../redwood_1500/compare.py#L20-L29) · [Physical evaluation](../redwood_1500/compare.py#L280-L288) · [Study decision](../redwood_1500/compare.py#L431-L434)
+**Patched in Redwood** · High · [Sampling](../redwood_1500/compare.py#L20-L29) · [Physical evaluation](../redwood_1500/compare.py#L280-L288) · [Study decision](../redwood_1500/compare.py#L431-L434)
 
 D1 → D2 uses D2 sample locations. D2 → D3 uses D3 locations without revisiting D1 at newly introduced points. Within one D2 parent, the eight D3 children have 9,577 distinct coordinates, including 8,190 absent from the parent's 1,387-point schedule. These counts deduplicate coordinates only for illustration. Preserve one-sided readings during evaluation.
 

@@ -109,6 +109,9 @@ def replay(c, folder, level, quick):
     if not quick and not (visits == 1).all():
         raise ValueError("Missing or repeated cell")
     if not quick:
+        extra = c.coverage_checks.interior(c,(coarse,u),(fine,v))
+        if extra != report["interior"]:
+            raise ValueError("Interior screen mismatch")
         for actual, saved in zip(peaks, report["sampled_psi"]):
             for name, peak in actual.items():
                 limit = c.REFERENCES.get(name, np.inf)
