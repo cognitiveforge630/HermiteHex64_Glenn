@@ -39,6 +39,9 @@ All entries were discovered on 2026-12-27; exact times unavailable. Corrective a
 | BUG-033 | Follow-up | High | [Interior peaks between samples](#bug-033-interior-peaks-between-samples) | Add interior extrema checks to the sampled screens. | **UNPATCHED**. Sampling limitation reproduced on a synthetic field. |
 | BUG-034 | Follow-up | High | [Shear reversal passes the magnitude screen](#bug-034-shear-reversal-passes-the-magnitude-screen) | Track signed YZ change and eligible reversals alongside magnitude. | **UNPATCHED**. QoI limitation reproduced on synthetic fields. |
 | BUG-035 | Follow-up | Medium | [CSV rounding hides a threshold exceedance](#bug-035-csv-rounding-hides-a-threshold-exceedance) | Export round-trip precision and explicit component decisions. | **UNPATCHED**. Reproduced with the CSV format. |
+| BUG-036 | Follow-up | Critical | [Comparison stamp can misidentify loaded code](#bug-036-comparison-stamp-can-misidentify-loaded-code) | Bind the stamp to imported code and reject source changes. | **UNPATCHED**. Reproduced in two isolated sessions. |
+| BUG-037 | Follow-up | High | [Checkpoint published after mesh replacement](#bug-037-checkpoint-published-after-mesh-replacement) | Recheck the external mesh before invalidating evidence or publishing. | **UNPATCHED**. Reproduced with a simulated mesh reader. |
+| BUG-038 | Follow-up | High | [Invalid mesh setting selects original grid](#bug-038-invalid-mesh-setting-selects-original-grid) | Normalize and validate the mesh selection explicitly. | **UNPATCHED**. Reproduced with six settings. |
 
 ### BUG-014 Mesh-dependent clamp transition
 
@@ -259,6 +262,34 @@ BUG-033 and BUG-034 demonstrate limits of the documented criteria using syntheti
 For coarse and fine readings of 100 and 102.000000000001 psi, the calculated change is 2.0000000000009948%. The internal decision is FAIL. Formatting with `%.12g` writes `2`, so a reader applying the ≤2% rule to the CSV alone can reach the opposite decision.
 
 **Patch and regression test.** Export float64 percentages with 17 significant digits and explicit per-component decisions. Update the CSV validator and readers together. Round-trip cases immediately below, at and above 2% and confirm that the exported decisions agree with the internal results.
+
+### BUG-036 Comparison stamp can misidentify loaded code
+
+**UNPATCHED** · Critical · [Comparison stamp](../redwood_1500/compare.py#L115-L131)
+
+The stamp reads current files from disk. An existing Python process can still be executing an earlier implementation when the first stamp is calculated.
+
+**Reproduction.** In an isolated copy, import the comparison module, then change the material shear calculation on disk from the YZ/XZ resultant to absolute YZ. Start a second session using the edited file. With identical synthetic checkpoint metadata, both sessions produced the same stamp. For YZ = 100 psi and XZ = 130 psi, the first calculated 164.0122 psi (FAIL) and the second 100 psi (PASS) against the 160 psi reference. This test exercised the material decision and stamp, without publishing a full study.
+
+**Patch and regression test.** Capture source identities at import and verify them before comparison and publication. Reject the stale session after a source edit and confirm that a fresh session identifies the new implementation.
+
+### BUG-037 Checkpoint published after mesh replacement
+
+**UNPATCHED** · High · [Checkpoint publication](../redwood_1500/solve.py#L107-L116)
+
+The solver rechecks the in-memory mesh. A replacement of its external input can go undetected until the next load. In a 64-cell test with 10,140 free unknowns, change the X coordinates supplied by the mesh reader from [0, 1, 2, 3, 4] to [0, 0.75, 2, 3.25, 4] after loading and before CG completes. The solve saved a checkpoint after 100 iterations with relative residual 8.4674e-11. Reload rejected it as stale. Restoring the original mesh allowed reload. This test used a simulated file reader and equivalent SciPy/NumPy contractions.
+
+**Patch and regression test.** Record the input mesh identity when reading it and revalidate the external input before invalidating existing evidence or replacing a checkpoint. Verify that a changed input aborts publication and leaves prior artifacts intact.
+
+### BUG-038 Invalid mesh setting selects original grid
+
+**UNPATCHED** · High · [Mesh selection](../redwood_1500/mesh.py#L15)
+
+In separate processes, set `HEX64_MESH` before importing the reader. Only `refined` selected the refined grid. The values `REFINED`, `refined` followed by a space, `foo`, an empty string and `original` all selected the original grid without warning.
+
+**Patch and regression test.** Trim whitespace and normalize case. Accept only `refined` and `original`, reject empty or unknown values, and preserve the refined default when unset. Check both the mesh filename and output directory for every accepted case.
+
+No impact on the published RC1 study was established for these three findings. The documented launcher explicitly selects `refined`.
 
 ## Additional initial findings
 
