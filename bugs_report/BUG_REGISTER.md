@@ -35,6 +35,7 @@ All entries were discovered on 2026-12-27; exact times unavailable. Corrective a
 | BUG-029 | Follow-up | High | [Failed revalidation leaves an obsolete PASS](#bug-029-failed-revalidation-leaves-an-obsolete-pass) | Archive a disproven summary consistently across entry points. | **UNPATCHED**. Reproduced with simulated D3 reassessment. |
 | BUG-030 | Follow-up | Critical | [Array layout can erase elastic forces](#bug-030-array-layout-can-erase-elastic-forces) | Accumulate into a contiguous output buffer and test both memory orders. | **UNPATCHED**. Reproduced in Redwood with Python loops. |
 | BUG-031 | Follow-up | High | [Integer inputs can erase elastic forces](#bug-031-integer-inputs-can-erase-elastic-forces) | Use floating-point buffers throughout the contractions or reject integer inputs. | **UNPATCHED**. Reproduced in Redwood with Python loops. |
+| BUG-032 | Follow-up | Critical | [Global residual can miss local stress errors](#bug-032-global-residual-can-miss-local-stress-errors) | Add a scaled residual check and test stress stability across solver tolerances. | **UNPATCHED**. Reproduced with deliberately perturbed fields. |
 
 ### BUG-014 Mesh-dependent clamp transition
 
@@ -202,6 +203,26 @@ The contraction and accumulation buffers inherit the input dtype. Integer buffer
 **Patch and regression test.** Convert inputs to contiguous float64 before the first contraction or reject unsupported types explicitly. Test the unit displacement through both the operator and standalone contraction routines.
 
 **Scope of BUG-030 and BUG-031.** The Redwood tests ran the contraction loops in Python because Numba was unavailable. Repeat them with Numba enabled. Source inspection found the same pattern in the baseline, continuous, spring_z0 and tapered variants. The standard solver expands into C-contiguous float64 storage and the checkpoint reader enforces that layout and dtype. No impact on the published D1–D3 study was identified.
+
+### BUG-032 Global residual can miss local stress errors
+
+**UNPATCHED** · Critical validation weakness · [PCG acceptance](../redwood_1500/solve.py#L96-L99) · [Equilibrium check](../study_checks.py#L102-L115) · [Element operator](../redwood_1500/hex64.py)
+
+The Euclidean residual combines contributions from displacement and derivative equations with different physical units and scales. A small global residual alone does not establish local stress accuracy. In this test, even a field below the requested 1e-10 target crossed the 3 psi eligibility floor after a deliberately constructed perturbation.
+
+| Test field | Relative residual | Preconditioned relative residual | Corner ZZ (psi) | Corner YZ (psi) |
+|---|---:|---:|---:|---:|
+| Ordinary PCG | 8.753e-11 | 2.116e-11 | 0.5486 | 0.0995 |
+| Small perturbation | 8.760e-11 | 3.303e-7 | 7.4176 | −0.9440 |
+| Large perturbation | 3.536e-10 | 3.303e-5 | 687.4482 | −104.2444 |
+
+All three fields passed the 1e-8 equilibrium check. The large perturbation exceeded the 625 psi axial tension reference at the corner.
+
+**Reproduction.** Use the 1,500 lbf Redwood quarter solver with full axes X = [0, 0.125, 2, 3.875, 4], Y = [0, 0.0625, 4, 7.9375, 8] and Z = [−3, −1, 0, 11.9375, 12] inches. Solve the 10,140 free unknowns at 1e-10. At (0, 0, 12), select the corner element columns corresponding to local tensor indices `[:6, :6, 2:, :]`, leaving its three shared faces unchanged. Let A contain those stiffness columns with all rows retained and g be the corresponding corner ZZ stress row. Use an SVD of A to construct a direction proportional to `(AᵀA)⁻¹gᵀ`. Scale its induced force norm to 9e-9 times the production D3 quarter load norm (4.3216420831), then repeat at one hundredth of that amplitude. Add each perturbation separately to the small solved field and recheck equilibrium and corner stresses.
+
+**Patch and regression test.** Retain the ordinary residual and evaluate `sqrt((rᵀ M⁻¹ r)/(Fᵀ M⁻¹ F))` with the existing preconditioner. Calibrate a threshold across mesh densities and require the regression to flag both disturbed fields. Check pointwise stress stability as PCG tolerances tighten. A preconditioned residual alone cannot bound pointwise error.
+
+**Scope.** Ordinary runs on the small model produced stable corner stresses from requested tolerances 1e-10 through 1e-13. Tests used equivalent SciPy/NumPy contractions because Numba was unavailable. Repeat with the accelerated kernels. The production D1–D3 checkpoints were not replayed, and these tests do not establish an error in the published study.
 
 ## Additional initial findings
 
