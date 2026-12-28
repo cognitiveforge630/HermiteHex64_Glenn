@@ -33,6 +33,8 @@ All entries were discovered on 2026-12-27; exact times unavailable. Corrective a
 | BUG-027 | Follow-up | Critical | [Contradictory failure records can pass](#bug-027-contradictory-failure-records-can-pass) | Reconcile stored decisions and counts before publication. | **UNPATCHED**. Reproduced during synthetic finalization. |
 | BUG-028 | Follow-up | Critical | [Impossible axial stress evidence can pass](#bug-028-impossible-axial-stress-evidence-can-pass) | Check tension and compression together at each one-sided sample. | **UNPATCHED**. Reproduced with synthetic pair archives. |
 | BUG-029 | Follow-up | High | [Failed revalidation leaves an obsolete PASS](#bug-029-failed-revalidation-leaves-an-obsolete-pass) | Archive a disproven summary consistently across entry points. | **UNPATCHED**. Reproduced with simulated D3 reassessment. |
+| BUG-030 | Follow-up | Critical | [Array layout can erase elastic forces](#bug-030-array-layout-can-erase-elastic-forces) | Accumulate into a contiguous output buffer and test both memory orders. | **UNPATCHED**. Reproduced in Redwood with Python loops. |
+| BUG-031 | Follow-up | High | [Integer inputs can erase elastic forces](#bug-031-integer-inputs-can-erase-elastic-forces) | Use floating-point buffers throughout the contractions or reject integer inputs. | **UNPATCHED**. Reproduced in Redwood with Python loops. |
 
 ### BUG-014 Mesh-dependent clamp transition
 
@@ -178,6 +180,28 @@ Create a passing synthetic study, remove the required D1–D2 CSV and simulate D
 **Patch and regression test.** Apply the same invalidation policy to both paths when evidence supporting the published summary is proven invalid. Preserve the historical files. Check that neither path leaves an active PASS after the missing-CSV test and that an unrelated failed rerun preserves a valid prior study.
 
 These isolated tests used synthetic evidence and stubbed field loading. They do not establish an error in the published D1–D3 results.
+
+### BUG-030 Array layout can erase elastic forces
+
+**UNPATCHED** · Critical · [System.elastic()](../redwood_1500/hex64.py#L156-L169)
+
+For a Fortran-contiguous displacement field, `np.zeros_like(v)` preserves the memory order. The default C-order `out.reshape(-1, 3)` can then allocate a copy. Accumulation updates the copy and leaves the returned elastic force array at zero.
+
+**Reproduction.** Construct a quarter system with full axes X = [0, 2, 4], Y = [0, 4, 8] and Z = [−3, −1, 0, 12] inches. For a direct operator test, prescribe axial displacement 0.001 Z and physical axial slope 0.001 at every support, with all other entries zero. Evaluate half the displacement–force dot product for identical float64 fields in C and Fortran order. The expected energy was 68.40877731771016 lbf·in. C order returned 68.40877731771050 and Fortran order returned zero.
+
+**Patch and regression test.** Allocate a C-contiguous float64 output and ensure the accumulation view shares its memory. Compare the full elastic force vectors and strain energies for C-order, Fortran-order and strided copies of the same field.
+
+### BUG-031 Integer inputs can erase elastic forces
+
+**UNPATCHED** · High · [Tensor contraction](../redwood_1500/fast.py) · [Operator](../redwood_1500/hex64.py#L156-L169)
+
+The contraction and accumulation buffers inherit the input dtype. Integer buffers truncate fractional intermediate values before the remaining tensor operations.
+
+**Reproduction.** Construct a quarter system with full axes X = [0, 0.5, 2, 3.5, 4], Y = [0, 0.25, 4, 7.75, 8] and Z = [−3, −1, 0, 0.25, 12] inches. Set only `v[2, 2, 14, 1] = 1`. Call `System.elastic(v)` with float64 and int64 copies. The float64 elastic vector norm was 59,416.1216 and the strain energy was 26,850.3941 lbf·in. Both were zero for int64.
+
+**Patch and regression test.** Convert inputs to contiguous float64 before the first contraction or reject unsupported types explicitly. Test the unit displacement through both the operator and standalone contraction routines.
+
+**Scope of BUG-030 and BUG-031.** The Redwood tests ran the contraction loops in Python because Numba was unavailable. Repeat them with Numba enabled. Source inspection found the same pattern in the baseline, continuous, spring_z0 and tapered variants. The standard solver expands into C-contiguous float64 storage and the checkpoint reader enforces that layout and dtype. No impact on the published D1–D3 study was identified.
 
 ## Additional initial findings
 
