@@ -102,7 +102,11 @@ foreach ($d in 1..3) {
 }
 ```
 
-> \* **Tapered springs.** In this study, we needed tapered springs to meet the 2% QoI convergence criterion across all three mesh densities (D1–D3). The screenshots below show the geometric boundary tags only. They do not show how the Y-direction spring stiffness decreases to zero over the last inch of the stub as it approaches the beam.
+> \* **Tapered springs.** The D1 view below shows the tapered springs we used to meet the 2% QoI convergence criterion across D1–D3. Red cubes mark fully fixed nodes. The coils represent distributed Y-direction springs on the top and bottom faces of the stub. Their stiffness decreases from 97.9 kip/in³ at Z = −1 in to zero at the beam interface (cyan). The solver applies no Y-only fixed restraints.
+
+![D1 solver view showing the fixed stub and tapered springs on both bearing faces](docs/images/d1_tapered_springs.png)
+
+The following views show the geometric boundary tags in the VTK inputs.
 
 ![D1 geometric boundary tags](docs/images/05_density1_dirichlet.png)
 
