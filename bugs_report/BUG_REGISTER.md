@@ -36,6 +36,9 @@ All entries were discovered on 2026-12-27; exact times unavailable. Corrective a
 | BUG-030 | Follow-up | Critical | [Array layout can erase elastic forces](#bug-030-array-layout-can-erase-elastic-forces) | Accumulate into a contiguous output buffer and test both memory orders. | **UNPATCHED**. Reproduced in Redwood with Python loops. |
 | BUG-031 | Follow-up | High | [Integer inputs can erase elastic forces](#bug-031-integer-inputs-can-erase-elastic-forces) | Use floating-point buffers throughout the contractions or reject integer inputs. | **UNPATCHED**. Reproduced in Redwood with Python loops. |
 | BUG-032 | Follow-up | Critical | [Global residual can miss local stress errors](#bug-032-global-residual-can-miss-local-stress-errors) | Add a scaled residual check and test stress stability across solver tolerances. | **UNPATCHED**. Reproduced with deliberately perturbed fields. |
+| BUG-033 | Follow-up | High | [Interior peaks between samples](#bug-033-interior-peaks-between-samples) | Add interior extrema checks to the sampled screens. | **UNPATCHED**. Sampling limitation reproduced on a synthetic field. |
+| BUG-034 | Follow-up | High | [Shear reversal passes the magnitude screen](#bug-034-shear-reversal-passes-the-magnitude-screen) | Track signed YZ change and eligible reversals alongside magnitude. | **UNPATCHED**. QoI limitation reproduced on synthetic fields. |
+| BUG-035 | Follow-up | Medium | [CSV rounding hides a threshold exceedance](#bug-035-csv-rounding-hides-a-threshold-exceedance) | Export round-trip precision and explicit component decisions. | **UNPATCHED**. Reproduced with the CSV format. |
 
 ### BUG-014 Mesh-dependent clamp transition
 
@@ -223,6 +226,39 @@ All three fields passed the 1e-8 equilibrium check. The large perturbation excee
 **Patch and regression test.** Retain the ordinary residual and evaluate `sqrt((rᵀ M⁻¹ r)/(Fᵀ M⁻¹ F))` with the existing preconditioner. Calibrate a threshold across mesh densities and require the regression to flag both disturbed fields. Check pointwise stress stability as PCG tolerances tighten. A preconditioned residual alone cannot bound pointwise error.
 
 **Scope.** Ordinary runs on the small model produced stable corner stresses from requested tolerances 1e-10 through 1e-13. Tests used equivalent SciPy/NumPy contractions because Numba was unavailable. Repeat with the accelerated kernels. The production D1–D3 checkpoints were not replayed, and these tests do not establish an error in the published study.
+
+### BUG-033 Interior peaks between samples
+
+**UNPATCHED** · High · Sampling limitation · [Sample generation](../redwood_1500/compare.py#L20-L30)
+
+A synthetic one-parent, eight-child comparison passed both screens and independent QoI replay at all 11,096 scheduled shear samples. The coarse YZ shear was 157 psi and XZ shear was zero. The fine field exceeded both limits between samples.
+
+| Evaluation | Fine shear (psi) | Change from coarse |
+|---|---:|---:|
+| Scheduled maximum | 159.950 | 1.879% |
+| Interior peak at local Z ≈ 0.041877 | 162.463 | 3.479% |
+
+**Reproduction.** On the unit cube, let t = min(2z, 1). Use fine YZ shear 157 + 2.95 P(t) psi, where P is a NumPy Chebyshev series with domain [0, 1] and coefficients `[0.25405093, -0.42708333, 0.55923446, -0.35590278, 0.24594907, -0.21701389, -1.05923446]`. Integrate shear divided by the YZ shear modulus along z to obtain Y displacement and supply the corresponding Hermite slopes.
+
+**Proposed check.** Retain the existing sampling grid. Test additional Gauss points and adaptive searches for interior extrema. The first of eight Gauss–Legendre points mapped to [0, 1] detects this example at about 161.847 psi. Additional samples alone cannot guarantee a continuous bound.
+
+### BUG-034 Shear reversal passes the magnitude screen
+
+**UNPATCHED** · High · QoI limitation · [Stress components](../redwood_1500/compare.py#L36-L39)
+
+Use linear Y displacements with Z slopes of +10/Gyz and −10/Gyz on the coarse and fine meshes respectively, with Gyz in psi. Signed YZ shear changes from +10 to −10 psi. The magnitude comparison and independent replay reported zero failures across 11,096 eligible shear samples. The signed relative change is 200%.
+
+**Proposed check.** Preserve the documented absolute-shear QoI. Separately record signed change and flag eligible direction reversals. Test equal magnitudes with opposite signs, identical signed values and crossings of the 3 psi eligibility floor.
+
+BUG-033 and BUG-034 demonstrate limits of the documented criteria using synthetic fields. Neither establishes a failure in the published D1–D3 equilibrium solutions.
+
+### BUG-035 CSV rounding hides a threshold exceedance
+
+**UNPATCHED** · Medium · Reporting defect · [CSV export](../redwood_1500/compare.py#L370-L377)
+
+For coarse and fine readings of 100 and 102.000000000001 psi, the calculated change is 2.0000000000009948%. The internal decision is FAIL. Formatting with `%.12g` writes `2`, so a reader applying the ≤2% rule to the CSV alone can reach the opposite decision.
+
+**Patch and regression test.** Export float64 percentages with 17 significant digits and explicit per-component decisions. Update the CSV validator and readers together. Round-trip cases immediately below, at and above 2% and confirm that the exported decisions agree with the internal results.
 
 ## Additional initial findings
 
