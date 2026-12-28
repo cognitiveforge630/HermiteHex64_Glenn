@@ -19,6 +19,9 @@ else:
     import compare as model
 
 
+parents = model.parents
+
+
 def means(mesh, field, order, *, details=False):
     # Integrate the magnitude before averaging so opposite signs cannot cancel.
     x, w = np.polynomial.legendre.leggauss(order)

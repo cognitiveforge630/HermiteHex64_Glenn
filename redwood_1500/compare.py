@@ -2,6 +2,7 @@
 """Compare every matching one-sided beam sample BEFORE taking maxima."""
 
 import argparse
+import os
 import sys
 if __package__:
     from . import coverage_checks, integration
@@ -24,6 +25,14 @@ if __package__:
     from .mesh import parents, require, RESULTS, CORNERS
 else:
     from mesh import parents, require, RESULTS, CORNERS
+
+# Explicit opt-in; default uniform validation remains unchanged.
+if os.environ.get('HEX64_NESTED') == '1':
+    if __package__:
+        from . import nested_refinement
+    else:
+        import nested_refinement
+    parents = nested_refinement.parents
 if __package__:
     from .solve import load, checks
 else:
@@ -131,6 +140,8 @@ def verify_coverage(m, ids, seen, expected=1):
 
 _SOURCES = tuple(Path(mod) for mod in (__file__, tensor.__file__, checks.__file__,
                                       coverage_checks.__file__, integration.__file__))
+if os.environ.get('HEX64_NESTED') == '1':
+    _SOURCES += (Path(nested_refinement.__file__),)
 _IMPORTED = tuple(path.read_bytes() for path in _SOURCES)
 
 

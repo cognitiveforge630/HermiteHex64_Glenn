@@ -12,7 +12,7 @@ from compare import POINTS, operator, D
 def test_variant(variant):
     tests = ["test_hex64.py"]
     if variant == "redwood_1500":
-        tests.extend(["test_repairs.py", "test_coverage.py", "test_locations.py"])
+        tests.extend(["test_repairs.py", "test_coverage.py", "test_locations.py", "test_nested_refinement.py"])
     result = subprocess.run(
         [sys.executable, "-m", "pytest", "-q", "-s", *tests],
         cwd=Path(__file__).parent / variant, capture_output=True, text=True,
