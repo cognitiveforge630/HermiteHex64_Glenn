@@ -25,6 +25,8 @@ All entries were discovered on 2026-12-27; exact times unavailable. Corrective a
 | BUG-019 | Follow-up | Critical | [Evidence loss on failed checkpoint replacement](#bug-019-evidence-loss-on-failed-checkpoint-replacement) | Restore the checkpoint and its evidence together on failure. | **UNPATCHED**. Reproduced with a simulated permission error. |
 | BUG-020 | Follow-up | Critical | [Stale PASS after concurrent checkpoint replacement](#bug-020-stale-pass-after-concurrent-checkpoint-replacement) | Lock final verification, publication and checkpoint replacement across processes. | **UNPATCHED**. Reproduced with a controlled sequence of operations. |
 | BUG-021 | Follow-up | High | [Failed convergence returns exit code zero](#bug-021-failed-convergence-returns-exit-code-zero) | Return a distinct nonzero code for a failed study decision. | **UNPATCHED**. Reproduced with simulated comparison failures. |
+| BUG-022 | Follow-up | Critical | [Replay misses understated material peaks](#bug-022-replay-misses-understated-material-peaks) | Recompute all material peaks and rated decisions from the fields. | **UNPATCHED**. Reproduced in synthetic pair replay. |
+| BUG-023 | Follow-up | High | [Replay accepts an incorrect maximum location](#bug-023-replay-accepts-an-incorrect-maximum-location) | Verify the stored readings and percentage at the reported point. | **UNPATCHED**. Reproduced in synthetic pair replay. |
 
 ### BUG-014 Mesh-dependent clamp transition
 
@@ -91,6 +93,26 @@ Stage a PASS for the old D2 checkpoint. After the final input check but before p
 **UNPATCHED** · [Comparison CLI](../redwood_1500/compare.py#L437) · [Pair runner](../redwood_1500/shear_average.py#L158)
 
 With simulated failed pair results, the three-level comparison printed `FAIL` and exited with code 0. Automation relying on exit status alone can mistake that for a passing study. Review also found that standalone `shear_average.py --pair 2` skips the final status decision. The PowerShell launcher separately checks the pair JSON. Return a distinct nonzero code for a failed QoI or material screen and test both single-pair and full-study commands.
+
+### BUG-022 Replay misses understated material peaks
+
+**UNPATCHED** · [Pair replay](../redwood_1500/audit_round5.py) · [Round 6 caller](../redwood_1500/audit_round6.py) · [Evidence checks](../study_checks.py)
+
+The pair replay recomputes ZZ and YZ for convergence. It can miss an incorrect material decision because longitudinal shear also depends on XZ.
+
+In a synthetic one-parent, eight-child comparison, set XZ shear to 200 psi and vary fine YZ shear from 10 to 10.10 psi. The primary comparison correctly computed a fine resultant peak of 200.2549 psi, above the 160 psi reference. Replace both reported resultant peaks with 11 psi, set the material decision to passing and update the embedded summary and file hashes consistently. Full pair replay reported zero discrepancies across 11,096 samples per component.
+
+Recompute all six stress components on both meshes. Compare the five derived material peaks against the saved values and independently verify each rated decision. Keep transverse principal tension unrated. The regression should reject the altered evidence even when the pointwise convergence screen passes.
+
+### BUG-023 Replay accepts an incorrect maximum location
+
+**UNPATCHED** · [Pair replay](../redwood_1500/audit_round5.py) · [Evidence checks](../study_checks.py)
+
+In a separate run of the synthetic comparison, the maximum YZ change was 1% at (0.05, 0.05, 1.00) in, from 10.00 to 10.10 psi. Change the stored sample index and coordinates to (0, 0, 0.50) in and the readings to 10.00 and 10.05 psi. Retain the 1% maximum and reconcile the embedded summary and hashes. Full pair replay reported zero discrepancies even though the selected point changed by only 0.5%.
+
+Recompute the one-sided readings at the saved element and sample index. Verify the coordinates, both readings, eligibility and percentage against the replayed maximum. Accept any eligible point tied for that maximum.
+
+Both findings concern synthetic evidence checks. Neither establishes an error in the published D1–D3 results.
 
 ## Additional initial findings
 
