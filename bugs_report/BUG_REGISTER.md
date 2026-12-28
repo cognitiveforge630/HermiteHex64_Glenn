@@ -18,6 +18,10 @@ All entries were discovered on 2026-12-27; exact times unavailable. Corrective a
 | BUG-012 | 4 | Critical | Exact 160 psi material boundary could be incorrectly rejected. | High-precision material-boundary evaluation. | Patched (reported); eight targeted tests passed for round; full replay PASS. |
 | BUG-013 | 4 | Critical | Near-zero denominator handling could suppress infinite percentage changes. | Correct zero-denominator handling. | Patched (reported); eight targeted tests passed for round; full replay PASS. |
 | BUG-014 | Follow-up | High | [Mesh-dependent clamp transition](#bug-014-mesh-dependent-clamp-transition) in the Redwood study may affect convergence. | Compare against a fixed interface at Z = −1 in. | **UNPATCHED**. Support positions reproduced. QoI impact unknown. |
+| BUG-015 | Follow-up | Critical | [PASS with zero eligible samples](#bug-015-pass-with-zero-eligible-samples) | Require eligible samples for each required QoI in both pairs. | **UNPATCHED**. Reproduced with synthetic archives. |
+| BUG-016 | Follow-up | Critical | [Incomplete uniform refinement](#bug-016-incomplete-uniform-refinement) | Verify beam subdivisions for the uniform study. | **UNPATCHED**. Reproduced in parent validation. |
+| BUG-017 | Follow-up | High | [Rounding at the 2% limit](#bug-017-rounding-at-the-2-limit) | Preserve exact arithmetic through the decision. | **UNPATCHED**. Both decision reversals reproduced. |
+| BUG-018 | Follow-up | High | [Inconsistent viewer evidence](#bug-018-inconsistent-viewer-evidence) | Validate complete pair evidence before rendering. | **UNPATCHED**. Reproduced in viewer input checks. |
 
 ### BUG-014 Mesh-dependent clamp transition
 
@@ -33,6 +37,39 @@ Confirm the intended restraint, then compare D1–D3 against a separate run fixi
 | R5-C | 5 | Audit finding | Stale report regeneration needed strengthening. | Prepare regeneration of stale reports. | Patch reported; targeted stale-report test not supplied. |
 
 R5-A/B/C are local register labels, not asserted original bug numbers. Exact source paths for rounds 2–5 are not available in the recovered summaries.
+
+### BUG-015 PASS with zero eligible samples
+
+**UNPATCHED** · [Comparison code](../redwood_1500/compare.py)
+
+For both density pairs, supply synthetic one-cell archives with all 1,387 samples per component below the 3 psi floor, empty eligibility and failure masks, zero maxima and matching summaries and hashes. Both `validate_pair()` calls returned true and `study_status()` returned PASS. Return INSUFFICIENT_DATA when any required QoI has no eligible samples in either pair.
+
+### BUG-016 Incomplete uniform refinement
+
+**UNPATCHED** · [Mesh reader](../redwood_1500/mesh.py)
+
+Starting from D1, add symmetric X and Y subdivisions near the outer faces and add Z subdivisions only inside the stub. Repeat once. `parents()` accepted both grids even though 8,640 of 12,288 and then 12,288 of 16,320 beam parents remained unsplit. For the uniform study, verify eight children per beam parent, half widths on each axis and conserved volume. Keep adaptive refinement rules separate.
+
+### BUG-017 Rounding at the 2% limit
+
+**UNPATCHED** · [Precision checks](../study_checks.py) · [Percentage screen](../redwood_1500/compare.py)
+
+At the origin, set only the physical Z derivative of Y displacement to the values below. Use the Redwood shear modulus of 84,700 psi. Run `resolve_thresholds()` followed by `screen()`. Converting exact stresses back to floats before the decision reverses these borderline results.
+
+| Coarse derivative | Fine derivative | Exact decision from stored DOFs | Observed |
+|---:|---:|---|---|
+| 3.58913813459268e-05 | 3.6609208972845336e-05 | FAIL | PASS |
+| 3.553719008264463e-05 | 3.624793388429752e-05 | PASS | FAIL |
+
+For eligible magnitudes with positive coarse value a and fine value b, evaluate `50 * abs(b - a) <= a` using exact arithmetic before rounding for display.
+
+### BUG-018 Inconsistent viewer evidence
+
+**UNPATCHED** · [QoI viewer](../redwood_1500/view_qoi.py)
+
+With checkpoint loading and the pair stamp stubbed for an isolated test, supply matching beam IDs and stamp, zero counts and maxima, and nonzero failure bits. The input checks in `maps()` accepted the contradiction. Run the full pair validator before displaying or saving maps and reject inconsistent evidence.
+
+These four isolated tests do not establish that the published D1–D3 results are incorrect.
 
 ## Additional initial findings
 
