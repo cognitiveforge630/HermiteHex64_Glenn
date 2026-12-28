@@ -27,6 +27,9 @@ All entries were discovered on 2026-12-27; exact times unavailable. Corrective a
 | BUG-021 | Follow-up | High | [Failed convergence returns exit code zero](#bug-021-failed-convergence-returns-exit-code-zero) | Return a distinct nonzero code for a failed study decision. | **UNPATCHED**. Reproduced with simulated comparison failures. |
 | BUG-022 | Follow-up | Critical | [Replay misses understated material peaks](#bug-022-replay-misses-understated-material-peaks) | Recompute all material peaks and rated decisions from the fields. | **UNPATCHED**. Reproduced in synthetic pair replay. |
 | BUG-023 | Follow-up | High | [Replay accepts an incorrect maximum location](#bug-023-replay-accepts-an-incorrect-maximum-location) | Verify the stored readings and percentage at the reported point. | **UNPATCHED**. Reproduced in synthetic pair replay. |
+| BUG-024 | Follow-up | Critical | [Redwood viewers select the baseline model](#bug-024-redwood-viewers-select-the-baseline-model) | Bind imports to the Redwood study and verify load and supports before rendering. | **UNPATCHED**. Wrong loader reproduced under module execution. |
+| BUG-025 | Follow-up | High | [Redwood solver module fails at startup](#bug-025-redwood-solver-module-fails-at-startup) | Resolve the Redwood mesh and shared checks consistently in both launch modes. | **UNPATCHED**. Reproduced with `--help`. |
+| BUG-026 | Follow-up | High | [Verification and solver use different output defaults](#bug-026-verification-and-solver-use-different-output-defaults) | Share output resolution and verify the selected checkpoint directory. | **UNPATCHED**. Confirmed by source inspection. |
 
 ### BUG-014 Mesh-dependent clamp transition
 
@@ -113,6 +116,39 @@ In a separate run of the synthetic comparison, the maximum YZ change was 1% at (
 Recompute the one-sided readings at the saved element and sample index. Verify the coordinates, both readings, eligibility and percentage against the replayed maximum. Accept any eligible point tied for that maximum.
 
 Both findings concern synthetic evidence checks. Neither establishes an error in the published D1–D3 results.
+
+### BUG-024 Redwood viewers select the baseline model
+
+**UNPATCHED** · Critical · [Stress viewer](../redwood_1500/view_psi.py) · [QoI viewer](../redwood_1500/view_qoi.py) · Related to BUG-004
+
+From the repository root, compare the following launch modes in an isolated output directory. Inspect the selected solver, load, support model and results path at entry to `load()`.
+
+| Viewer | Direct script | Module |
+|---|---|---|
+| Stress | `python redwood_1500/view_psi.py --level 2` | `python -m redwood_1500.view_psi --level 2` |
+| QoI | `python redwood_1500/view_qoi.py all --level 2 --save` | `python -m redwood_1500.view_qoi all --level 2 --save` |
+
+Direct execution selected the 1,500 lbf tapered model. Module execution resolved the root solver and the 7,000 lbf baseline without tapered springs. Both viewer titles hardcode 1,500 lbf. With compatible baseline evidence present, the viewers could mislabel results and write images into the baseline directory. The isolated test stopped before checkpoint loading and rendering.
+
+**Patch and regression test.** Use study-specific imports, verify the expected load and support model, and derive labels from verified model data. Test both launch modes with both studies present. Reject mismatches before rendering and verify that baseline images remain untouched.
+
+**Published RC1 study.** No impact identified. The [README](../README.md) uses direct viewer scripts and the [study launcher](../redwood_1500/run_study.ps1) runs from the Redwood directory. The reported D3 shear of 70.3153 psi is consistent with the 1,500 lbf load. The original production checkpoints were not independently replayed in this audit.
+
+### BUG-025 Redwood solver module fails at startup
+
+**UNPATCHED** · High · [Solver](../redwood_1500/solve.py)
+
+From the repository root, run `python -m redwood_1500.solve --help`. The root mesh module supplies the wrong `HERE`, so the solver looks for `study_checks.py` above the repository and raises `FileNotFoundError` before displaying help.
+
+**Patch and regression test.** Resolve the study modules explicitly and locate shared checks relative to the solver file. Verify that both module and direct-script invocation display help successfully and select the same Redwood model and output directory in planning mode.
+
+### BUG-026 Verification and solver use different output defaults
+
+**UNPATCHED** · High · [Output paths](../output_paths.py) · [Round 6 launcher](../redwood_1500/run_round6.ps1) · [Round 6 audit](../redwood_1500/audit_round6.py)
+
+With `FEM_HEX64_OUTPUT_ROOT` unset at both process and user scope, the solver defaults to `<repo>/outputs`. Both Round 6 entry points default to the sibling directory `<repo>_Outputs`. Verification may fail to find current checkpoints or select a different set. No incorrect production verification was observed.
+
+**Patch and regression test.** Use one output resolver for solving and verification. Test all three entry points with the variable unset and with an explicit absolute path. Compare the resolved D1–D3 checkpoint paths before starting verification, including a case where both candidate directories exist.
 
 ## Additional initial findings
 
