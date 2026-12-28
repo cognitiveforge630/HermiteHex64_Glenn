@@ -124,8 +124,16 @@ def test_corner_stress_and_scaled_residual():
             local[:,i] = (A@v)[rows]
             v[j] = 0
         g = op[:,0].reshape(8,8,8,3)[:6,:6,2:,:].ravel()
-        _,sv,vt = np.linalg.svd(local,full_matrices=False)
-        v[cols] = vt.T@((vt@g)/sv**2)
+        # The mixed-derivative columns have very different physical scales.
+        # Equilibrate before QR and solve R.T R in two triangular steps.
+        # This preserves the original force budget without squaring tiny
+        # singular values from the unscaled system.
+        from scipy.linalg import solve_triangular
+        scale = np.linalg.norm(local,axis=0)
+        assert np.all(scale > 0)
+        r = np.linalg.qr(local/scale,mode="r")
+        dual = solve_triangular(r,g/scale,trans="T")
+        v[cols] = solve_triangular(r,dual)/scale
         for factor,limit in [(9.e-11,3.),(9.e-9,625.)]:
             disturbed = fields[0]+v*factor*4.3216420831/np.linalg.norm(A@v)
             imbalance = A@disturbed-b

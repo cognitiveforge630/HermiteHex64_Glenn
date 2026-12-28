@@ -40,6 +40,21 @@ New-Item -ItemType Directory -Force -Path $env:FEM_MICROMESH_ROOT,$env:FEM_HEX64
 
 See the companion toolkit README in the sibling workspace. [Open the mesh toolkit on GitHub](https://github.com/cognitiveforge630/FEMPyVistaUnstructuredGrid). Generated meshes and numerical checkpoints remain outside both source trees.
 
+## Checking a separate clone
+
+Run `python preflight.py` from the clone. It checks for all three refined, boundary-tagged VTK files before running the complete test suite and both solver plans. It never starts a production solve. The root suite runs the Redwood tests in a subprocess, including `test_repairs.py` and `test_coverage.py`.
+
+The helper uses `--mesh-root` first, then `FEM_MICROMESH_ROOT`. With neither set it looks for a single complete `FEMPyVistaUnstructuredGrid_Outputs` directory beside the clone or one folder deeper. It refuses ambiguous sets. To keep the selected path in a PowerShell session for later commands, use
+
+```powershell
+$mesh = python preflight.py --locate-only
+if ($LASTEXITCODE -ne 0) { throw "Select the mesh directory first." }
+$env:FEM_MICROMESH_ROOT = $mesh
+python preflight.py
+```
+
+For a different location use `python preflight.py --mesh-root "C:\absolute\path\to\meshes"`. A new clone does not include generated VTK files.
+
 ## Mesh generation
 
 The beam occupies X=0–4, Y=0–8, Z=0–12 inches; the stub extends to Z=−3 inches. The production meshes are Cartesian, with 2:1 maximum cell aspect ratio. From the mesh toolkit root, generate the following meshes in a fresh output directory (do not overwrite existing checkpoint-associated meshes).
