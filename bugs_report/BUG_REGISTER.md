@@ -17,6 +17,17 @@ All entries were discovered on 2026-12-27; exact times unavailable. Corrective a
 | BUG-011 | 4 | Critical | Rigid-body translation could change convergence decisions. | Enforce translation invariance in stress evaluation. | Patched (reported); eight targeted tests passed for round; full replay PASS. |
 | BUG-012 | 4 | Critical | Exact 160 psi material boundary could be incorrectly rejected. | High-precision material-boundary evaluation. | Patched (reported); eight targeted tests passed for round; full replay PASS. |
 | BUG-013 | 4 | Critical | Near-zero denominator handling could suppress infinite percentage changes. | Correct zero-denominator handling. | Patched (reported); eight targeted tests passed for round; full replay PASS. |
+| BUG-014 | Follow-up | High | [Mesh-dependent clamp transition](#bug-014-mesh-dependent-clamp-transition) in the Redwood study may affect convergence. | Compare against a fixed interface at Z = −1 in. | **UNPATCHED**. Support positions reproduced. QoI impact unknown. |
+
+### BUG-014 Mesh-dependent clamp transition
+
+**UNPATCHED** · 2026-12-27 · [Redwood support mask](../redwood_1500/hex64.py#L77-L81)
+
+The documented `z < -1` rule leaves the support plane at Z = −1 in free of Dirichlet constraints. If the entire stub below that plane is intended to remain immobile, the final element below it can still deform. Its transition width changes with refinement.
+
+To reproduce, apply `support()` and `free_mask()` to uniform stub grids from −3 to 0 in with 12, 24 and 48 elements. The last fully fixed support lies at −1.083333, −1.041667 and −1.020833 in respectively. The first free plane stays at −1 in.
+
+Confirm the intended restraint, then compare D1–D3 against a separate run fixing through Z = −1 in with consistent preconditioner and validation changes. Keep the springs and loads unchanged. Check reactions and pointwise QoI changes, especially D1 → D2 shear (1.929689% against 2%). The effect on the published PASS has not been established.
 | R5-A | 5 | Critical audit finding | Missing or misplaced eligible readings could evade evidence checks. | Packed eligibility masks and digest evidence. | Patch reported; digests present in both replay reports; independent full mask replay not confirmed. |
 | R5-B | 5 | Critical audit finding | Material proximity accumulation defect. | Correct accumulation of near-limit material evidence. | Patch reported; both material screens passed; targeted edge-case evidence not supplied. |
 | R5-C | 5 | Audit finding | Stale report regeneration needed strengthening. | Prepare regeneration of stale reports. | Patch reported; targeted stale-report test not supplied. |
