@@ -22,6 +22,9 @@ All entries were discovered on 2026-12-27; exact times unavailable. Corrective a
 | BUG-016 | Follow-up | Critical | [Incomplete uniform refinement](#bug-016-incomplete-uniform-refinement) | Verify beam subdivisions for the uniform study. | **UNPATCHED**. Reproduced in parent validation. |
 | BUG-017 | Follow-up | High | [Rounding at the 2% limit](#bug-017-rounding-at-the-2-limit) | Preserve exact arithmetic through the decision. | **UNPATCHED**. Both decision reversals reproduced. |
 | BUG-018 | Follow-up | High | [Inconsistent viewer evidence](#bug-018-inconsistent-viewer-evidence) | Validate complete pair evidence before rendering. | **UNPATCHED**. Reproduced in viewer input checks. |
+| BUG-019 | Follow-up | Critical | [Evidence loss on failed checkpoint replacement](#bug-019-evidence-loss-on-failed-checkpoint-replacement) | Restore the checkpoint and its evidence together on failure. | **UNPATCHED**. Reproduced with a simulated permission error. |
+| BUG-020 | Follow-up | Critical | [Stale PASS after concurrent checkpoint replacement](#bug-020-stale-pass-after-concurrent-checkpoint-replacement) | Lock final verification, publication and checkpoint replacement across processes. | **UNPATCHED**. Reproduced with a controlled sequence of operations. |
+| BUG-021 | Follow-up | High | [Failed convergence returns exit code zero](#bug-021-failed-convergence-returns-exit-code-zero) | Return a distinct nonzero code for a failed study decision. | **UNPATCHED**. Reproduced with simulated comparison failures. |
 
 ### BUG-014 Mesh-dependent clamp transition
 
@@ -70,6 +73,24 @@ For eligible magnitudes with positive coarse value a and fine value b, evaluate 
 With checkpoint loading and the pair stamp stubbed for an isolated test, supply matching beam IDs and stamp, zero counts and maxima, and nonzero failure bits. The input checks in `maps()` accepted the contradiction. Run the full pair validator before displaying or saving maps and reject inconsistent evidence.
 
 These four isolated tests do not establish that the published D1–D3 results are incorrect.
+
+### BUG-019 Evidence loss on failed checkpoint replacement
+
+**UNPATCHED** · [Checkpoint save](../redwood_1500/solve.py#L115-L116) · Related to BUG-010
+
+In a temporary results directory, create an existing D2 checkpoint, both pair JSON files, study.json and a D2 shear image. Simulate a permission error on the final replacement after `invalidate_checkpoint()`. The old checkpoint survived, but both pair reports, the study summary and the image were deleted. Back up affected files and verify that a failed save restores the complete prior state.
+
+### BUG-020 Stale PASS after concurrent checkpoint replacement
+
+**UNPATCHED** · [Report publication](../study_checks.py#L301)
+
+Stage a PASS for the old D2 checkpoint. After the final input check but before publication, invalidate the old evidence and replace D2. Completing publication left the old PASS alongside the new checkpoint in a synthetic test. Use one cross-process lock for all writers to the results directory. Recheck input fingerprints while holding the lock and keep it through publication. Confirm that a changed checkpoint prevents publication of the stale report.
+
+### BUG-021 Failed convergence returns exit code zero
+
+**UNPATCHED** · [Comparison CLI](../redwood_1500/compare.py#L437) · [Pair runner](../redwood_1500/shear_average.py#L158)
+
+With simulated failed pair results, the three-level comparison printed `FAIL` and exited with code 0. Automation relying on exit status alone can mistake that for a passing study. Review also found that standalone `shear_average.py --pair 2` skips the final status decision. The PowerShell launcher separately checks the pair JSON. Return a distinct nonzero code for a failed QoI or material screen and test both single-pair and full-study commands.
 
 ## Additional initial findings
 
