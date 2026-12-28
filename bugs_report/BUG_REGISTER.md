@@ -48,6 +48,8 @@ All entries were discovered on 2026-12-27; exact times unavailable. Corrective a
 | BUG-042 | Follow-up | High | [Longitudinal shear can change while convergence passes](#bug-042-longitudinal-shear-can-change-while-convergence-passes) | Check the shear resultant at corresponding points across meshes. | **UNPATCHED**. Coverage limitation reproduced in synthetic comparison and replay. |
 | BUG-043 | Follow-up | High | [Pairwise eligibility can hide a stress drop](#bug-043-pairwise-eligibility-can-hide-a-stress-drop) | Retain eligibility across all three densities at each common point. | **UNPATCHED**. Reproduced with synthetic fields and pair replay. |
 | BUG-044 | Follow-up | High | [Refinement introduces points missing from the first comparison](#bug-044-refinement-introduces-points-missing-from-the-first-comparison) | Evaluate both changes at the same one-sided D3 locations. | **UNPATCHED**. Reproduced with synthetic fields and pair replay. |
+| BUG-045 | Follow-up | Critical | [Solver axes can change without changing the fingerprint](#bug-045-solver-axes-can-change-without-changing-the-fingerprint) | Validate and fingerprint the axes used by the operator before solving and publishing. | **UNPATCHED**. Reproduced in two small solves. |
+| BUG-046 | Follow-up | High | [Direct solver accepts an incorrect load plane](#bug-046-direct-solver-accepts-an-incorrect-load-plane) | Validate the study domain, support planes and traction location at construction. | **UNPATCHED**. Reproduced with four equal-volume domains. |
 
 ### BUG-014 Mesh-dependent clamp transition
 
@@ -378,6 +380,35 @@ D1 → D2 uses D2 sample locations. D2 → D3 uses D3 locations without revisiti
 **Proposed check.** Map every D3 sample to the corresponding D2 and D1 parents on the same side. Evaluate both successive changes there using common eligibility. Require the example to fail D1 → D2 at the specified point and identical fields to pass. Keep the pairwise results available for diagnosis.
 
 These synthetic tests demonstrate limitations of the documented pairwise screen. The published RC1 checkpoints have not been evaluated against the proposed stronger three-density criterion.
+
+### BUG-045 Solver axes can change without changing the fingerprint
+
+**UNPATCHED** · Critical · [Model fingerprint](../redwood_1500/solve.py#L25-L36) · [Operator construction](../redwood_1500/solve.py#L74) · [Checkpoint publication](../redwood_1500/solve.py#L107-L116)
+
+The solver builds its operator from mutable `m.axes`. The fingerprint covers `m.xyz`, `m.cells` and `m.free` but omits the independently allocated axes. Unlike BUG-037, this case requires no external file change.
+
+**Reproduction.** In a temporary results directory, solve and reload a 64-cell model with 10,140 free quarter-domain unknowns. Use X = [0, 1, 2, 3, 4], Y = [0, 2, 4, 6, 8] and Z = [−3, −1, 0, 6, 12] inches. Change only `m.axes[2][3]` from 6 to 2 and solve again. The two solves converged in 100 and 103 iterations with relative residuals of 8.47e−11 and 8.87e−11. Both had the same model fingerprint. The second checkpoint replaced the first. Reloading against the original geometry correctly rejected the replacement with an equilibrium residual of 21.85786.
+
+**Proposed patch and regression test.** Compare each axis with the sorted unique coordinates in the corresponding column of `m.xyz`. Include the operator axes in the model identity and check consistency before solving and before invalidating prior evidence. Reject the inconsistent mesh and verify that the original checkpoint still loads.
+
+### BUG-046 Direct solver accepts an incorrect load plane
+
+**UNPATCHED** · High · [System constructor](../redwood_1500/hex64.py#L102-L130) · [Model description](../study_checks.py#L36) · [VTK domain check](../redwood_1500/mesh.py#L53)
+
+The direct constructor applies traction at the final Z support while the model description specifies Z = 12 in. The integrated force check alone cannot detect a shifted load plane.
+
+**Reproduction.** Call `System(axes, quarter=True)` directly with the X and Y axes from BUG-045. All four domains passed the load check and converged.
+
+| Z coordinates (in) | Loaded Z (in) | Relative residual |
+|---|---:|---:|
+| −3, −1, 0, 6, 12 | 12 | 8.47e−11 |
+| −9, −1, 0, 3, 6 | 6 | 9.40e−11 |
+| −15, −10, −5, −1, 0 | 0 | 8.29e−11 |
+| −16, −10, −5, −2, −1 | −1 | 6.17e−11 |
+
+**Proposed patch and regression test.** Apply the standard VTK reader's domain and interface checks to direct study construction. Verify the actual traction plane and applied moment. Accept the reference domain and reject the other three before solving.
+
+Both tests used equivalent SciPy/NumPy contractions without Numba. BUG-045 used a simulated VTK reader. The standard reader checks domain bounds and initially derives consistent axes. Neither test establishes an error in the published D1–D3 results.
 
 ## Additional initial findings
 
