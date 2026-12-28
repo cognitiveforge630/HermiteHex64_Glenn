@@ -88,7 +88,7 @@ Mesh screenshot density labels follow the prior archive assignment and should be
 
 ## Boundary conditions
 
-The geometric VTK tags fix all six conventional nodal flags below Z=−1. In the final inch of the stub, only Uy on the two outer Y faces is tagged fixed; the other flags are free. The beam is unrestrained by these tags. The screenshots show the input tags, not all of the final Hermite solver constraints.
+The geometric VTK tags fix all six conventional nodal flags below Z=−1. In the final inch of the stub, only Uy on the two outer Y faces is tagged fixed; the other flags are free. The beam is unrestrained by these tags.
 
 | Geometric node classification | D1 | D2 | D3 |
 |---|---:|---:|---:|
@@ -101,6 +101,8 @@ foreach ($d in 1..3) {
     python -m tools.view_micromesh "micromesh_density${d}_yz_refined_bc.vtk" --bc
 }
 ```
+
+> \* **Tapered springs.** In this study, we needed tapered springs to meet the 2% QoI convergence criterion across all three mesh densities (D1–D3). The screenshots below show the geometric boundary tags only. They do not show how the Y-direction spring stiffness decreases to zero over the last inch of the stub as it approaches the beam.
 
 ![D1 geometric boundary tags](docs/images/05_density1_dirichlet.png)
 
