@@ -8,7 +8,7 @@ import numpy as np
 from threadpoolctl import threadpool_limits
 
 
-def tally(a, b):
+def tally(a, b, decisions=None, *, details=False):
     if a.shape != b.shape or a.shape[1:] != (1387, 3):
         raise ValueError("Incomplete sample array")
     if not all(np.isfinite(x).all() and (x >= 0).all() for x in (a, b)):
@@ -17,6 +17,10 @@ def tally(a, b):
     pct = np.zeros_like(a)
     pct[eligible & (a == 0)] = np.inf
     np.divide(100 * np.abs(b-a), a, out=pct, where=eligible & (a > 0))
+    for pos, (keep, change) in (decisions or {}).items():
+        eligible[pos], pct[pos] = keep, change
+    if details:
+        return eligible, pct
     return eligible.sum(1), pct > 2, pct.max(1)
 
 
@@ -32,6 +36,7 @@ def replay(c, folder, level, quick):
     validator(folder, level, report, fine, stamp, c.POINTS, c.REFERENCES)
     with np.load(folder / (key + ".npz")) as data:
         ids, counts, bits, worst = (data[k] for k in ("ids", "counts", "failed_bits", "worst"))
+        where = data["where"]
         flags = data["eligible_bits"] if "eligible_bits" in data else None
     # Locate by interior midpoint, independently of the production lower-corner search.
     mid = fine.lo[ids] + fine.h[ids]/2
@@ -43,6 +48,8 @@ def replay(c, folder, level, quick):
             raise ValueError("Incomplete beam node coverage")
     widths = np.c_[coarse.h[parents], fine.h[ids], fine.lo[ids]-coarse.lo[parents]]
     groups, inverse = np.unique(widths, axis=0, return_inverse=True)
+    peaks = [{}, {}]
+    winners = worst.argmax(axis=0)
     visits = np.zeros(len(ids), np.int32)
     checked = rechecks = mismatches = 0
     for g, row in enumerate(groups):
@@ -50,8 +57,8 @@ def replay(c, folder, level, quick):
         if (d < 0).any() or (d+k > h).any():
             raise ValueError("Crossed parent boundary")
         def reference(width, offset):
-            op = c.operator((offset + c.POINTS*k)/width, width)
-            return c.checks.reference(c.POINTS, op, width, offset, k, c.D, False)
+            op = c.operator((offset + c.POINTS*k)/width, width, full=True)
+            return c.checks.reference(c.POINTS, op, width, offset, k, c.D, True)
         left, right = reference(h,d), reference(k,np.zeros(3))
         selection = np.flatnonzero(inverse.ravel() == g)
         if quick:
@@ -59,20 +66,32 @@ def replay(c, folder, level, quick):
         for start in range(0, len(selection), 256):
             ix = selection[start:start+256]
             p, f = parents[ix], ids[ix]
-            def values(m, field, cells, ref):
-                zz, yz = c.checks.reference_stress(m, field, cells, ref).transpose(2,0,1)
-                return np.stack([np.maximum(zz,0), np.maximum(-zz,0), np.abs(yz)], -1)
-            a, b = values(coarse,u,p,left), values(fine,v,f,right)
+            def values(m, field, cells, ref, side, geometry):
+                stress = c.checks.reference_stress(m, field, cells, ref)
+                return c.collect_peaks(m, field, cells, stress.copy(), peaks[side], stress, geometry)
+            a = values(coarse, u, p, left, 0, (h,d,k))
+            b = values(fine, v, f, right, 1, (k,np.zeros(3),k))
+            decisions = {}
             rechecks += c.checks.resolve_thresholds(
                 a,b,lambda: c.local(coarse,u,p,centered=False),
-                lambda: c.local(fine,v,f,centered=False),h,k,d,c.POINTS,c.D)
-            eligible, failed, maximum = tally(a,b)
+                lambda: c.local(fine,v,f,centered=False),h,k,d,c.POINTS,c.D,decisions)
+            mask, pct = tally(a,b,decisions,details=True)
+            eligible, failed, maximum = mask.sum(1), pct > 2, pct.max(1)
+            rows, cols = np.arange(len(ix))[:,None], np.arange(3)
+            chosen = (rows, where[ix], cols)
+            located = np.isclose(pct[chosen], maximum, atol=1e-7, rtol=1e-9)
+            located &= mask[chosen] | (eligible == 0)
+            for j, name in enumerate(c.FIELDS):
+                for row in np.flatnonzero(ix == winners[j]):
+                    for field, side in ((a,"coarse_psi"), (b,"fine_psi")):
+                        located[row,j] &= np.isclose(field[row,where[ix[row],j],j],
+                                                     report[name][side], atol=1e-7, rtol=1e-9)
             saved = np.unpackbits(bits[ix], axis=2, count=1387).transpose(0,2,1)
-            bad = ((eligible != counts[0,ix]) | (failed != saved).any(1)
+            bad = (~located | (eligible != counts[0,ix]) | (failed != saved).any(1)
                    | (failed.sum(1) != counts[1,ix])
                    | ~np.isclose(maximum, worst[ix], atol=1e-7, rtol=1e-9))
             if flags is not None:
-                expected = np.packbits(((a >= 3) | (b >= 3)).transpose(0,2,1), axis=2)
+                expected = np.packbits(mask.transpose(0,2,1), axis=2)
                 bad |= (expected != flags[ix]).any(2)
             if bad.any() and not mismatches:
                 i,j = np.argwhere(bad)[0]
@@ -89,6 +108,13 @@ def replay(c, folder, level, quick):
             break
     if not quick and not (visits == 1).all():
         raise ValueError("Missing or repeated cell")
+    if not quick:
+        for actual, saved in zip(peaks, report["sampled_psi"]):
+            for name, peak in actual.items():
+                limit = c.REFERENCES.get(name, np.inf)
+                if (not np.isclose(peak, saved[name], atol=1e-7, rtol=1e-9)
+                        or (peak <= limit) != (saved[name] <= limit)):
+                    raise ValueError(f"{key} replay disagrees on material peak {name}")
     if stamp != c.pair_stamp(level):
         raise ValueError("Inputs changed")
     print(key, "SMOKE ONLY" if quick else "FULL", "samples/component", checked*1387,
@@ -106,7 +132,10 @@ if __name__ == "__main__":
     root = Path(os.environ["FEM_HEX64_OUTPUT_ROOT"])
     if not root.is_absolute() or not (root / "redwood_1500" / "yz_refined").is_dir():
         raise ValueError("Set FEM_HEX64_OUTPUT_ROOT to the existing absolute output root")
-    import compare
+    if __package__:
+        from . import compare
+    else:
+        import compare
     with threadpool_limits(4, user_api="blas"):
         errors = sum(replay(compare, args.folder, i, not args.full)
                      for i in ((2,3) if args.full else (2,)))

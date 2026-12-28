@@ -2,8 +2,14 @@
 """Supplementary D1-volume mean absolute shear. Never changes pointwise status."""
 
 import numpy as np
-from compare import load, local, operator, screen, LIMIT, compare
-from mesh import RESULTS, parents, require, read
+if __package__:
+    from .compare import load, local, operator, screen, LIMIT, compare
+else:
+    from compare import load, local, operator, screen, LIMIT, compare
+if __package__:
+    from .mesh import RESULTS, parents, require, read
+else:
+    from mesh import RESULTS, parents, require, read
 from threadpoolctl import threadpool_limits
 
 
@@ -27,20 +33,20 @@ def means(mesh, field, order):
 
 import json
 import argparse
-from compare import pair_stamp, checks, POINTS, REFERENCES, study_status, validate_pair
-from hex64 import LOAD
-
-
-def in_patch(m, ids):
-    y, z = m.lo[ids, 1:].T
-    dy, dz = m.h[ids, 1:].T
-    return (z >= 0) & (z + dz <= 0.5) & ((y + dy <= 0.25) | (y >= 7.75))
+if __package__:
+    from .compare import pair_stamp, checks, POINTS, REFERENCES, study_status, validate_pair, in_patch, pair_status
+else:
+    from compare import pair_stamp, checks, POINTS, REFERENCES, study_status, validate_pair, in_patch, pair_status
+if __package__:
+    from .hex64 import LOAD
+else:
+    from hex64 import LOAD
 
 
 def volume_means(base, level):
     m, v = load(level)
     ids = np.flatnonzero(m.beam)
-    parent = ids if level == 1 else parents(base, m)[1]
+    parent = ids if level == 1 else parents(base, m, ratio=2**(level-1))[1]
     volume = m.h[ids].prod(axis=1)
     patch = in_patch(m, ids)
     require(
@@ -89,7 +95,7 @@ def assess(level, output=None, *, workers=0):
         header="D1_id,x,y,z,patch,old_mean_abs_psi,new_mean_abs_psi,eligible,pct",
         comments="",
     )
-    passed = strict_pass(report)
+    passed = strict_pass(report) and pair_status(report) != "INSUFFICIENT_DATA"
     maximum = float(pct[region].max()) if region.any() else None
     report.update(
         load_lbf=LOAD,
@@ -116,18 +122,21 @@ def assess(level, output=None, *, workers=0):
     )
 
 
+    return pair_status(report)
+
+
+def checked_pair(source, i):
+    r = json.loads((source / f"D{i-1}_D{i}.json").read_text())
+    require(r["stamp"] == pair_stamp(i) and r["load_lbf"] == LOAD, "Stale results")
+    require("qoi_pass" in r and r["status"] == pair_status(r), "Missing or stale decision")
+    validate_pair(source, i, r, read(i), pair_stamp(i), POINTS, REFERENCES)
+    return r
+
+
 def finish(output=None):
     if output is None:
-        try:
-            with checks.publication(RESULTS, []) as stage:
-                status = finish(stage)
-        except Exception:
-            # A direct revalidation found invalid evidence. Preserve the old summary.
-            prior = RESULTS / "study.json"
-            if prior.exists():
-                from uuid import uuid4
-                prior.replace(RESULTS / f"study.invalid-{uuid4().hex}.json")
-            raise
+        with checks.publication(RESULTS, []) as stage:
+            status = finish(stage)
         if status != "PASS":
             raise SystemExit(2)
         return status
@@ -138,18 +147,20 @@ def finish(output=None):
     for i in (2, 3):
         name = f"D{i - 1}_D{i}.json"
         source = output if (output / name).exists() else RESULTS
-        r = json.loads((source / name).read_text())
-        require(r["stamp"] == pair_stamp(i) and r["load_lbf"] == LOAD, "Stale results")
-        require(r["pair"] == f"D{i-1}_D{i}", "Wrong comparison pair")
-        r["qoi_pass"] = validate_pair(
-            source, i, r, read(i), pair_stamp(i), POINTS, REFERENCES
-        )
-        pairs.append(r)
+        try:
+            pairs.append(checked_pair(source, i))
+        except (ValueError, KeyError, FileNotFoundError, TypeError):
+            # Only invalid live evidence disproves a prior published decision.
+            prior = RESULTS / "study.json"
+            if source == RESULTS and prior.exists():
+                from uuid import uuid4
+                prior.replace(RESULTS / f"study.invalid-{uuid4().hex}.json")
+            raise
     require(all(r["stamp"] == pair_stamp(i) for i, r in enumerate(pairs, 2)),
             "Inputs changed during final verification")
     status = study_status(pairs)
     (output / "study.json").write_text(
-        json.dumps(dict(status=status, pairs=pairs), indent=2)
+        json.dumps(dict(status=status, verification="PENDING", verified_pass=False, pairs=pairs), indent=2)
     )
     print("Three-density project screen", status)
     return status
@@ -166,7 +177,7 @@ if __name__ == "__main__":
     levels = [2, 3] if args.refresh else [args.pair]
     with checks.publication(RESULTS, levels) as output, threadpool_limits(6):
         for level in levels:
-            assess(level, output, workers=args.workers)
-        status = finish(output) if 3 in levels else None
-    if status == "FAIL":
+            status = assess(level, output, workers=args.workers)
+        status = finish(output) if 3 in levels else status
+    if status != "PASS":
         raise SystemExit(2)

@@ -173,7 +173,7 @@ From the solver root, export all four PNGs per density (off-screen rendering):
 foreach ($d in 1..3) { python -u .\redwood_1500\view_psi.py --level $d }
 ```
 
-The viewer uses maxima at 64 Hermite supports per element, not the 1,387-location convergence screen. Shear images show |YZ|, not the longitudinal resultant; von Mises is visualization only. The exported maxima from the completed run are:
+New Redwood exports sample 1,387 locations per beam element, including all 64 Hermite supports. Shear images show absolute YZ stress. Von Mises is visualization only. The historical table and images below used only the 64 supports. They have not been regenerated with the expanded viewer.
 
 | Density | von Mises | Compression | Tension | Absolute YZ shear |
 |---|---:|---:|---:|---:|

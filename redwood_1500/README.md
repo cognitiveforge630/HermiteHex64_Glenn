@@ -10,7 +10,7 @@ The launcher uses the same refined VTK meshes, FEM_MICROMESH_ROOT, one-inch bila
 
 ## Reading results
 
-See redwood_1500/yz_refined/D1_D2.json and D2_D3.json. The launcher stops before D3 if the first pair misses either screen. study.json combines both pairs. Both passed and qoi_pass require zero eligible pointwise failures in all three components, including the clamp. within_references checks sampled stresses independently. Both must pass for both pairs. Run python view_psi.py --level 2 for support-peak images. The numerical screen samples more locations than these images.
+See redwood_1500/yz_refined/D1_D2.json and D2_D3.json. The launcher stops before D3 if the first pair misses either screen. study.json combines both pairs. Both passed and qoi_pass require zero eligible pointwise failures in all three components, including the clamp. within_references checks sampled stresses independently. Both must pass for both pairs. Run python view_psi.py --level 2 for element maxima over all 1,387 scheduled samples. Values between samples can exceed these maxima.
 
 Every fine beam cell contributes 1,387 one-sided samples including all Hermite supports. Retain both values if either magnitude reaches 3 psi. At most 2% relative change from the coarser value is accepted. One failure anywhere fails the pair. The D1-volume absolute shear averages use six Gauss points per axis per cell for diagnosis only. They never change acceptance. The NPZ retains packed failure bits and the CSV lists failed element IDs.
 
@@ -20,6 +20,16 @@ To refresh comparisons from verified checkpoints without a new solve, run these 
 
     python shear_average.py --pair 2
     python shear_average.py --pair 3
+
+## Reading new results
+
+Each required component needs eligible samples in each pair. A missing component yields `INSUFFICIENT_DATA` when the other checks pass. Failed or insufficient comparisons exit with code 2. The failure CSV includes explicit flags and round-trip percentages. Standalone `compare.py` writes to `diagnostics/` and leaves the official pair files intact.
+
+The `supplemental_shear` section records signed YZ changes and reversals, absolute XZ changes and longitudinal resultant changes at the same samples in double precision. These diagnostics have their own counts and decisions. The three original acceptance components and the independent material limits remain in force.
+
+In `study.json`, `status` is the numerical screen. Check `verified_pass` for a replay-confirmed PASS. New results start with `verification` set to `PENDING`. Run `python audit_round6.py --full` from this directory with all three checkpoints present. Replay records `RUNNING`, then `VERIFIED` or `FAILED`. A hard interruption can leave `RUNNING` with `verified_pass` false. Replay checks the original QoIs, reported maximum readings and material peaks. It does not certify the supplemental diagnostics.
+
+The solver and Round 6 launcher use the same output directory. Set `FEM_HEX64_OUTPUT_ROOT` to the absolute parent of `redwood_1500` for external results. Otherwise the root defaults to the repository's `outputs` directory. Refresh both pair reports after updating source files. Keep a separate copy of historical outputs.
 
 ## Material screen
 

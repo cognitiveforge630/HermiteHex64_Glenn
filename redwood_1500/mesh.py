@@ -12,7 +12,10 @@ ROOT = Path(
         "FEM_MICROMESH_ROOT", str(HERE.parent.parent / "FEMPyVistaUnstructuredGrid_Outputs")
     )
 )
-REFINED = os.environ.get("HEX64_MESH", "refined") == "refined"
+selection = os.environ.get("HEX64_MESH", "refined").strip().lower()
+if selection not in ("original", "refined"):
+    raise ValueError("HEX64_MESH must be original or refined")
+REFINED = selection == "refined"
 RESULTS = HERE / "results" / ("yz_refined" if REFINED else "original")
 CORNERS = np.array(
     [
@@ -108,7 +111,7 @@ class Mesh:
             self.groups.append((h, np.flatnonzero(index.ravel() == i)))
 
 
-def parents(a, b):
+def parents(a, b, *, ratio=2):
     for old, new in zip(a.axes, b.axes):
         require(
             len(new) > len(old) and np.isin(old, new).all(),
@@ -124,4 +127,10 @@ def parents(a, b):
     require(
         np.array_equal(np.unique(p), np.flatnonzero(a.beam)), "Incomplete beam overlap"
     )
+    # Adjacent densities double each beam axis. D1 volume diagnostics
+    # also map D3 directly to D1. Stub subdivisions are independent.
+    require(ratio in (2, 4)
+            and np.all(np.unique(p, return_counts=True)[1] == ratio**3)
+            and np.array_equal(b.h[ids] * ratio, a.h[p]),
+            "Expected uniform beam refinement on all three axes")
     return ids, p

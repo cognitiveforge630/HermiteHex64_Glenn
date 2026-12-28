@@ -1,12 +1,18 @@
 # redwood_1500/hex64.py
-from fast import PARITY, quarter_axes, contract, accumulate
+if __package__:
+    from .fast import PARITY, quarter_axes, contract, accumulate
+else:
+    from fast import PARITY, quarter_axes, contract, accumulate
 
 """Full Hermite Hex64. Each tensor axis interleaves value and physical slope."""
 
 import numpy as np
 from scipy.sparse import csr_matrix
 from scipy.linalg import eigh
-from basis import one_dimensional_hermite
+if __package__:
+    from .basis import one_dimensional_hermite
+else:
+    from basis import one_dimensional_hermite
 
 E = 1100000.0
 S = np.diag(1 / np.array([0.087, 0.089, 1, 0.011, 0.077, 0.066]))
@@ -101,6 +107,15 @@ VOIGT = np.array([[0, 3, 5], [3, 1, 4], [5, 4, 2]])
 
 class System:
     def __init__(self, axes, quarter=False):
+        if len(axes) != 3:
+            raise ValueError("Expected three study axes")
+        axes = [np.asarray(a, dtype=float) for a in axes]
+        for a, lo, hi in zip(axes, (0, 0, -3), (4, 8, 12)):
+            if (a.ndim != 1 or len(a) < 2 or a[0] != lo or a[-1] != hi
+                    or not np.all(np.diff(a) > 0)):
+                raise ValueError("Invalid Redwood study domain")
+        if -1 not in axes[2] or 0 not in axes[2]:
+            raise ValueError("Missing stub interface")
         if quarter:
             axes = quarter_axes(axes)
         self.free = free_mask(axes, quarter)
@@ -139,6 +154,9 @@ class System:
             raise ValueError("Invalid preconditioner")
 
     def expand(self, u):
+        u = np.asarray(u)
+        if u.shape != self.b.shape or u.dtype.kind not in "iuf":
+            raise ValueError("Expected one real value per free DOF")
         v = np.zeros(self.free.shape)
         v[self.free] = u
         return v
@@ -154,6 +172,9 @@ class System:
         return out
 
     def elastic(self, v):
+        if v.shape != self.free.shape or v.dtype.kind not in "iuf":
+            raise ValueError("Expected a real displacement field matching the system")
+        v = np.ascontiguousarray(v, dtype=np.float64)
         out = np.zeros_like(v)
         for i in range(3):
             for j in range(3):

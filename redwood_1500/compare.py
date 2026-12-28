@@ -7,14 +7,26 @@ from hashlib import sha256
 from pathlib import Path
 from itertools import product
 import numpy as np
-import tensor_audit as tensor
+if __package__:
+    from . import tensor_audit as tensor
+else:
+    import tensor_audit as tensor
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 from time import perf_counter
 from threadpoolctl import threadpool_limits
-from mesh import parents, require, RESULTS, CORNERS
-from solve import load, checks
-from hex64 import shapes, D
+if __package__:
+    from .mesh import parents, require, RESULTS, CORNERS
+else:
+    from mesh import parents, require, RESULTS, CORNERS
+if __package__:
+    from .solve import load, checks
+else:
+    from solve import load, checks
+if __package__:
+    from .hex64 import shapes, D
+else:
+    from hex64 import shapes, D
 
 
 def samples():
@@ -112,10 +124,14 @@ def verify_coverage(m, ids, seen, expected=1):
     )
 
 
+_SOURCES = tuple(Path(mod) for mod in (__file__, tensor.__file__, checks.__file__))
+_IMPORTED = tuple(path.read_bytes() for path in _SOURCES)
+
+
 def pair_stamp(level):
-    d = sha256(Path(__file__).read_bytes())
-    d.update(Path(tensor.__file__).read_bytes())
-    d.update(Path(checks.__file__).read_bytes())
+    require(_IMPORTED == tuple(path.read_bytes() for path in _SOURCES),
+            "Comparison source changed. Restart Python.")
+    d = sha256(b"".join(_IMPORTED))
     for i in (level - 1, level):
         with np.load(RESULTS / f"D{i}.npz") as data:
             d.update(data["model"].tobytes() + data["digest"].tobytes())
@@ -160,6 +176,10 @@ def evaluate(mesh, field, ids, op, peaks, reference, geometry=None):
     require(reference.shape == stress.shape and
             np.allclose(stress, reference, atol=1e-7, rtol=1e-9),
             "Stress mismatch in material components")
+    return collect_peaks(mesh, field, ids, stress, peaks, reference, geometry)
+
+
+def collect_peaks(mesh, field, ids, stress, peaks, reference, geometry):
     magnitudes = material_values(stress)
     require(magnitudes.keys() == set(REFERENCES) | {"tension_transverse_unrated"},
             "Unrecognized material screen")
@@ -195,17 +215,19 @@ def evaluate(mesh, field, ids, op, peaks, reference, geometry=None):
     return components(stress[:, :, [2, 4]])
 
 
-def verify_decisions(old_ref, new_ref, old, new, eligible, pct, recheck):
+def verify_decisions(old_ref, new_ref, old, new, eligible, pct, recheck, decisions=None):
     """Recompute every decision from the independent six-stress evaluation."""
     def magnitudes(ref):
         zz = ref[..., 2]
         return np.stack([np.maximum(zz, 0), np.maximum(-zz, 0), np.abs(ref[..., 4])], -1)
     a, b = magnitudes(old_ref), magnitudes(new_ref)
-    recheck(a, b)
+    reference_decisions = {}
+    recheck(a, b, reference_decisions)
     expected = (a >= 3.) | (b >= 3.)
     ratio = np.full_like(a, np.inf)
     np.divide(100 * np.abs(b-a), a, where=a > 0, out=ratio)
     ratio[~expected] = 0.
+    checks.apply_decisions(expected, ratio, reference_decisions)
     require(eligible.dtype == bool and np.array_equal(eligible, expected)
             and np.array_equal(pct > 2., ratio > 2.),
             "Independent point eligibility or failure mismatch")
@@ -213,6 +235,7 @@ def verify_decisions(old_ref, new_ref, old, new, eligible, pct, recheck):
     raw = np.full_like(old, np.inf)
     np.divide(100 * abs(new-old), old, where=old > 0, out=raw)
     raw[~expected] = 0.
+    checks.apply_decisions(expected.copy(), raw, decisions or {})
     require(np.array_equal(pct, raw), "Incorrect point percentage")
     return np.packbits(expected.transpose(0, 2, 1), axis=2)
 
@@ -229,6 +252,9 @@ def validate_pair(root, level, report, mesh, stamp, points, references):
                 "Eligibility locations changed")
         for start in range(0, len(flags), 4096):
             sl = slice(start, start+4096)
+            both = flags[sl, 0] & flags[sl, 1]
+            require(not (both & ~(failures[sl, 0] & failures[sl, 1])).any(),
+                    "Contradictory axial eligibility")
             pos = where[sl].astype(np.int64)
             def marked(bits):
                 byte = np.take_along_axis(bits[sl], (pos//8)[...,None], axis=2)[...,0]
@@ -238,14 +264,62 @@ def validate_pair(root, level, report, mesh, stamp, points, references):
                     and np.all((worst[sl] == 0) | marked(flags))
                     and np.array_equal(worst[sl] > 2, marked(failures)),
                     "Point eligibility, failure or maximum evidence mismatch")
+        if "qoi_pass" in report:
+            require(report["qoi_pass"] is (passed and pair_status(report) != "INSUFFICIENT_DATA") and report.get("used_patch_average") is False
+                    and report.get("outside_shear_failures") ==
+                    int(((counts[1,:,2] > 0) & ~in_patch(mesh, data["ids"])).sum()),
+                    "Contradictory pointwise decision")
     return passed
+
+
+def in_patch(m, ids):
+    y, z = m.lo[ids, 1:].T
+    dy, dz = m.h[ids, 1:].T
+    return (z >= 0) & (z + dz <= 0.5) & ((y + dy <= 0.25) | (y >= 7.75))
+
+
+def shear_diagnostics(left, right, yz_eligible):
+    """Supplemental double-precision screens at the same one-sided locations."""
+    y, x = left[..., 4], left[..., 5]
+    v, u = right[..., 4], right[..., 5]
+    eligible_x, pct_x = screen(abs(x), abs(u))
+    eligible_r, pct_r = screen(np.hypot(x,y), np.hypot(u,v))
+    signed = np.zeros_like(y)
+    signed[yz_eligible & (y == 0)] = np.inf
+    np.divide(100 * abs(v-y), abs(y), out=signed, where=yz_eligible & (y != 0))
+    reversed_y = yz_eligible & (((y < 0) & (v > 0)) | ((y > 0) & (v < 0)))
+    return dict(signed_yz=(yz_eligible, signed), absolute_xz=(eligible_x, pct_x),
+                resultant=(eligible_r, pct_r)), int(reversed_y.sum())
+
+
+def summarize_shear(left, right, yz_eligible):
+    fields, reversals = shear_diagnostics(left, right, yz_eligible)
+    totals = {name: (int(mask.sum()), int((pct > LIMIT).sum()), float(pct.max()))
+              for name, (mask, pct) in fields.items()}
+    return totals, reversals
+
+
+def pair_status(report):
+    if report.get("failed_cells", 0) or not report["within_references"]:
+        return "FAIL"
+    if any(report[name]["eligible"] == 0 for name in FIELDS):
+        return "INSUFFICIENT_DATA"
+    return "PASS" if report["passed"] else "FAIL"
+
+
+def diagnostic_root():
+    root = RESULTS / "diagnostics"
+    root.mkdir(exist_ok=True)
+    return root
 
 
 def compare(level, output=None, *, workers=0):
     require(0 <= workers <= 22, "Choose 0 (dense) or 1-22 tensor workers")
     if output is None:
-        with checks.publication(RESULTS, [level]) as stage:
-            return compare(level, stage, workers=workers)
+        with checks.result_lock(RESULTS):
+            pair_stamp(level)
+            with checks.publication(diagnostic_root(), [level]) as stage:
+                return compare(level, stage, workers=workers)
 
     stamp = pair_stamp(level)
     a, u = load(level - 1)
@@ -274,6 +348,8 @@ def compare(level, output=None, *, workers=0):
     masks = np.empty((len(ids), 3, (len(POINTS) + 7) // 8), np.uint8)
     eligibility = np.empty_like(masks)
     peaks = [{}, {}]
+    supplemental = {}
+    reversals = 0
     started = perf_counter()
     done = 0
     cached_width = None
@@ -315,34 +391,43 @@ def compare(level, output=None, *, workers=0):
             )
             checks.verify_values(a, u, p[ix], old_ref, old)
             checks.verify_values(b, v, ids[ix], new_ref, new)
+            decisions = {}
             checks.resolve_thresholds(
                 old, new, lambda: local(a, u, p[ix], centered=False),
                 lambda: local(b, v, ids[ix], centered=False),
-                h, k, d, POINTS, D)
+                h, k, d, POINTS, D, decisions)
             eligible, pct = screen(old, new)
+            checks.apply_decisions(eligible, pct, decisions)
             eligibility[ix] = verify_decisions(
                 old_ref, new_ref, old, new, eligible, pct,
-                lambda x, y: _reference_recheck(
+                lambda x, y, overrides: _reference_recheck(
                     x, y, lambda: local(a, u, p[ix], centered=False),
                     lambda: local(b, v, ids[ix], centered=False),
-                    h, k, d, POINTS, D))
+                    h, k, d, POINTS, D, overrides), decisions)
             failed = pct > LIMIT
             counts[0, ix] = eligible.sum(axis=1)
             counts[1, ix] = failed.sum(axis=1)
             worst[ix] = pct.max(axis=1)
-            where[ix] = pct.argmax(axis=1)
+            # For a zero maximum prefer a real eligible sample over a skipped zero.
+            where[ix] = np.where(eligible, pct, -1.).argmax(axis=1)
             for side, values in enumerate((old, new)):
                 extremes[side, ix] = np.take_along_axis(
                     values, where[ix, None, :], axis=1)[:, 0, :]
             masks[ix] = np.packbits(failed.transpose(0, 2, 1), axis=2)
-            return ix, batch
+            return ix, batch, summarize_shear(old_ref, new_ref, eligible[...,2])
 
         # Workers own disjoint fine rows. Only the coordinator updates shared parents.
         size = 64 if workers else 256
         chunks = (selected[i:i+size] for i in range(0,len(selected),size))
         with (threadpool_limits(1, user_api="blas") if workers else nullcontext()), (
                 ThreadPoolExecutor(workers) if workers else nullcontext()) as pool:
-            for ix, batch in (pool.map(process,chunks) if workers else map(process,chunks)):
+            for ix, batch, (extra, flips) in (pool.map(process,chunks) if workers else map(process,chunks)):
+                reversals += flips
+                for key, (n, failures, peak) in extra.items():
+                    item = supplemental.setdefault(key, dict(eligible=0, failed=0, max_pct=0.))
+                    item["eligible"] += n
+                    item["failed"] += failures
+                    item["max_pct"] = max(peak, item["max_pct"])
                 for target, current in zip(peaks,batch):
                     for key,value in current.items():
                         target[key] = max(target.get(key,0.),value)
@@ -369,13 +454,20 @@ def compare(level, output=None, *, workers=0):
     bad = np.any(worst > LIMIT, axis=1)
     np.savetxt(
         prefix.with_suffix(".csv"),
-        np.c_[ids[bad], worst[bad]],
+        np.c_[ids[bad], worst[bad], counts[1,bad] > 0],
         delimiter=",",
-        header="element_id,tension_pct,compression_pct,shear_pct",
+        header="element_id,tension_pct,compression_pct,shear_pct,tension_failed,compression_failed,shear_failed",
         comments="",
-        fmt=["%d", "%.12g", "%.12g", "%.12g"],
+        fmt=["%d"] + ["%.17g"] * 3 + ["%d"] * 3,
     )
+    for item in supplemental.values():
+        if not np.isfinite(item["max_pct"]):
+            item["max_pct"] = "infinite"
+        item["status"] = ("FAIL" if item["failed"] else
+                          "PASS" if item["eligible"] else "INSUFFICIENT_DATA")
+    supplemental["signed_yz"]["reversals"] = reversals
     report = dict(
+        supplemental_shear=supplemental,
         pair=prefix.name,
         tensor_workers=workers,
         sampled_psi=peaks,
@@ -391,7 +483,7 @@ def compare(level, output=None, *, workers=0):
         samples_per_component=len(ids) * len(POINTS),
         eligibility_sha256=sha256(eligibility).hexdigest(),
         failed_cells=int(bad.sum()),
-        passed=not bad.any(),
+        passed=not bad.any() and bool(counts[0].any(axis=0).all()),
     )
     for j, name in enumerate(FIELDS):
         i = worst[:, j].argmax()
@@ -401,7 +493,7 @@ def compare(level, output=None, *, workers=0):
         report[name] = dict(
             coarse_psi=float(extremes[0, i, j]),
             fine_psi=float(extremes[1, i, j]),
-            passed=not counts[1, :, j].any(),
+            passed=not counts[1, :, j].any() and bool(counts[0, :, j].any()),
             below_floor=int(len(ids) * len(POINTS) - counts[0, :, j].sum()),
             eligible=int(counts[0, :, j].sum()),
             failed=int(counts[1, :, j].sum()),
@@ -424,6 +516,8 @@ def compare(level, output=None, *, workers=0):
     report["sha256"] = {ext: checks.file_hash(prefix.with_suffix(ext))
                         for ext in (".npz", ".csv")}
     validate_pair(output, level, report, b, pair_stamp(level), POINTS, REFERENCES)
+    report["status"] = pair_status(report)
+    prefix.with_suffix(".json").write_text(json.dumps(report, indent=2, allow_nan=False))
     print(json.dumps(report, indent=2), flush=True)
     return report
 
@@ -431,7 +525,9 @@ def compare(level, output=None, *, workers=0):
 def study_status(reports):
     """Combine validated pointwise decisions with both material screens."""
     require([r["pair"] for r in reports] == ["D1_D2", "D2_D3"], "Missing density pair")
-    return "PASS" if all(r["passed"] and r["within_references"] for r in reports) else "FAIL"
+    states = [pair_status(r) for r in reports]
+    return "FAIL" if "FAIL" in states else (
+        "INSUFFICIENT_DATA" if "INSUFFICIENT_DATA" in states else "PASS")
 
 
 if __name__ == "__main__":
@@ -444,10 +540,13 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
     levels = [args.pair] if args.pair else [2, 3]
-    with checks.publication(RESULTS, levels) as output, threadpool_limits(2):
+    with checks.result_lock(RESULTS), checks.publication(diagnostic_root(), levels) as output, threadpool_limits(2):
         reports = [compare(i, output) for i in levels]
         if not args.pair:
-            from mesh import read
+            if __package__:
+                from .mesh import read
+            else:
+                from mesh import read
             for i, r in enumerate(reports, 2):
                 validate_pair(output, i, r, read(i), pair_stamp(i), POINTS, REFERENCES)
             status = study_status(reports)
@@ -456,5 +555,8 @@ if __name__ == "__main__":
             )
         require(all(r["stamp"] == pair_stamp(i) for i, r in zip(levels, reports)),
                 "Inputs changed before publication")
-    if not args.pair:
-        print("Three-level project screen", status)
+    if args.pair:
+        status = pair_status(reports[0])
+    print("Diagnostic screen", status, diagnostic_root())
+    if status != "PASS":
+        raise SystemExit(2)

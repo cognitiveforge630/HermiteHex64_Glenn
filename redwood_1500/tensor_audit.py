@@ -1,7 +1,10 @@
 """Double-precision sum factorization for the closed grid and extra supports."""
 import numpy as np
 from numba import njit
-from hex64 import shapes, D
+if __package__:
+    from .hex64 import shapes, D
+else:
+    from hex64 import shapes, D
 
 
 @njit(cache=True, nogil=True)

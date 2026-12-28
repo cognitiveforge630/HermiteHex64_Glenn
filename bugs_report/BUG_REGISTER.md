@@ -2,6 +2,23 @@
 
 All entries were discovered on 2026-12-27; exact times unavailable. Corrective actions below summarize reported patch intent; implementation details require review of the original diffs.
 
+## Redwood follow-up on 2026-12-28
+
+**Patched in Redwood** identifies the implementation changes in this revision. Historical reproductions below describe the earlier code. These entries remain subject to production verification. The tests used synthetic fields and fresh tagged meshes. No archived production fields were replayed and no published stresses were revised.
+
+| Findings | Changes and regression coverage |
+|---|---|
+| 015–018, 021, 027–029, 035 | [Comparison](../redwood_1500/compare.py), [finalization](../redwood_1500/shear_average.py) and [viewer](../redwood_1500/view_qoi.py) check coverage, exact boundary decisions, status, packed evidence and failure flags. Both registered 2% reversals are regression cases. |
+| 019–020, 036–037, 045, 047 | [Publication](../study_checks.py) serializes writers and rolls back failed replacements. [Checkpoint creation](../redwood_1500/solve.py) checks axes and rereads the mesh. Standalone comparisons write separate diagnostics. Tests inject a competing writer, a replacement failure and identity changes. |
+| 022–023, 048 | [Pair replay](../redwood_1500/audit_round5.py) checks material peaks and readings at reported maxima. [Full replay](../redwood_1500/audit_round6.py) records verification separately. Tests tamper with evidence and exercise success, failure and interruption. |
+| 024–026, 038 | Redwood package imports, output defaults and [mesh selection](../redwood_1500/mesh.py) agree across the solver and viewers. Direct and module launches were checked on Linux. Windows PowerShell execution remains untested. |
+| 030–031, 040–041, 046 | [Operator](../redwood_1500/hex64.py) checks input shape, domain and storage. [PSI maps](../redwood_1500/view_psi.py) include all 1,387 samples. Tests compare force vectors with Numba enabled and reproduce the mixed-derivative peak. Other solver variants still require separate review. |
+| 034, 042 | [Supplemental shear diagnostics](../redwood_1500/compare.py) report direction reversals and signed YZ, absolute XZ and resultant changes. These independent indicators leave the original acceptance criteria unchanged. |
+
+See [follow-up tests](../redwood_1500/test_repairs.py) and [Redwood tests](../redwood_1500/test_hex64.py). The five open follow-ups are 032, 033, 039, 043 and 044. The original pairwise sampling and eligibility rules remain in force.
+
+## Register
+
 | ID | Round | Severity | Defect and consequence | Corrective action | Verification status |
 |---|---|---|---|---|---|
 | BUG-001 | 1 | Critical | `redwood_1500/shear_average.py`: a 10% pointwise shear failure could still produce a three-density PASS. | Separate averaging diagnostics from strict acceptance. | Patched (reported); Round 4/5 pointwise replay passed without needing averaging; targeted negative-case rerun not supplied here. |
@@ -18,40 +35,40 @@ All entries were discovered on 2026-12-27; exact times unavailable. Corrective a
 | BUG-012 | 4 | Critical | Exact 160 psi material boundary could be incorrectly rejected. | High-precision material-boundary evaluation. | Patched (reported); eight targeted tests passed for round; full replay PASS. |
 | BUG-013 | 4 | Critical | Near-zero denominator handling could suppress infinite percentage changes. | Correct zero-denominator handling. | Patched (reported); eight targeted tests passed for round; full replay PASS. |
 | BUG-014 | Follow-up | High | [Mesh-dependent clamp transition](#bug-014-mesh-dependent-clamp-transition) in the Redwood study may affect convergence. | Currently take no action. | **CURRENTLY TAKE NO ACTION**. Intentional tapered-spring boundary condition; mesh-transition impact not quantified. |
-| BUG-015 | Follow-up | Critical | [PASS with zero eligible samples](#bug-015-pass-with-zero-eligible-samples) | Require eligible samples for each required QoI in both pairs. | **UNPATCHED**. Reproduced with synthetic archives. |
-| BUG-016 | Follow-up | Critical | [Incomplete uniform refinement](#bug-016-incomplete-uniform-refinement) | Verify beam subdivisions for the uniform study. | **UNPATCHED**. Reproduced in parent validation. |
-| BUG-017 | Follow-up | High | [Rounding at the 2% limit](#bug-017-rounding-at-the-2-limit) | Preserve exact arithmetic through the decision. | **UNPATCHED**. Both decision reversals reproduced. |
-| BUG-018 | Follow-up | High | [Inconsistent viewer evidence](#bug-018-inconsistent-viewer-evidence) | Validate complete pair evidence before rendering. | **UNPATCHED**. Reproduced in viewer input checks. |
-| BUG-019 | Follow-up | Critical | [Evidence loss on failed checkpoint replacement](#bug-019-evidence-loss-on-failed-checkpoint-replacement) | Restore the checkpoint and its evidence together on failure. | **UNPATCHED**. Reproduced with a simulated permission error. |
-| BUG-020 | Follow-up | Critical | [Stale PASS after concurrent checkpoint replacement](#bug-020-stale-pass-after-concurrent-checkpoint-replacement) | Lock final verification, publication and checkpoint replacement across processes. | **UNPATCHED**. Reproduced with a controlled sequence of operations. |
-| BUG-021 | Follow-up | High | [Failed convergence returns exit code zero](#bug-021-failed-convergence-returns-exit-code-zero) | Return a distinct nonzero code for a failed study decision. | **UNPATCHED**. Reproduced with simulated comparison failures. |
-| BUG-022 | Follow-up | Critical | [Replay misses understated material peaks](#bug-022-replay-misses-understated-material-peaks) | Recompute all material peaks and rated decisions from the fields. | **UNPATCHED**. Reproduced in synthetic pair replay. |
-| BUG-023 | Follow-up | High | [Replay accepts an incorrect maximum location](#bug-023-replay-accepts-an-incorrect-maximum-location) | Verify the stored readings and percentage at the reported point. | **UNPATCHED**. Reproduced in synthetic pair replay. |
-| BUG-024 | Follow-up | Critical | [Redwood viewers select the baseline model](#bug-024-redwood-viewers-select-the-baseline-model) | Bind imports to the Redwood study and verify load and supports before rendering. | **UNPATCHED**. Wrong loader reproduced under module execution. |
-| BUG-025 | Follow-up | High | [Redwood solver module fails at startup](#bug-025-redwood-solver-module-fails-at-startup) | Resolve the Redwood mesh and shared checks consistently in both launch modes. | **UNPATCHED**. Reproduced with `--help`. |
-| BUG-026 | Follow-up | High | [Verification and solver use different output defaults](#bug-026-verification-and-solver-use-different-output-defaults) | Share output resolution and verify the selected checkpoint directory. | **UNPATCHED**. Confirmed by source inspection. |
-| BUG-027 | Follow-up | Critical | [Contradictory failure records can pass](#bug-027-contradictory-failure-records-can-pass) | Reconcile stored decisions and counts before publication. | **UNPATCHED**. Reproduced during synthetic finalization. |
-| BUG-028 | Follow-up | Critical | [Impossible axial stress evidence can pass](#bug-028-impossible-axial-stress-evidence-can-pass) | Check tension and compression together at each one-sided sample. | **UNPATCHED**. Reproduced with synthetic pair archives. |
-| BUG-029 | Follow-up | High | [Failed revalidation leaves an obsolete PASS](#bug-029-failed-revalidation-leaves-an-obsolete-pass) | Archive a disproven summary consistently across entry points. | **UNPATCHED**. Reproduced with simulated D3 reassessment. |
-| BUG-030 | Follow-up | Critical | [Array layout can erase elastic forces](#bug-030-array-layout-can-erase-elastic-forces) | Accumulate into a contiguous output buffer and test both memory orders. | **UNPATCHED**. Reproduced in Redwood with Python loops. |
-| BUG-031 | Follow-up | High | [Integer inputs can erase elastic forces](#bug-031-integer-inputs-can-erase-elastic-forces) | Use floating-point buffers throughout the contractions or reject integer inputs. | **UNPATCHED**. Reproduced in Redwood with Python loops. |
+| BUG-015 | Follow-up | Critical | [PASS with zero eligible samples](#bug-015-pass-with-zero-eligible-samples) | Require eligible samples for each required QoI in both pairs. | **Patched in Redwood**. Reproduced with synthetic archives. |
+| BUG-016 | Follow-up | Critical | [Incomplete uniform refinement](#bug-016-incomplete-uniform-refinement) | Verify beam subdivisions for the uniform study. | **Patched in Redwood**. Reproduced in parent validation. |
+| BUG-017 | Follow-up | High | [Rounding at the 2% limit](#bug-017-rounding-at-the-2-limit) | Preserve exact arithmetic through the decision. | **Patched in Redwood**. Both decision reversals reproduced. |
+| BUG-018 | Follow-up | High | [Inconsistent viewer evidence](#bug-018-inconsistent-viewer-evidence) | Validate complete pair evidence before rendering. | **Patched in Redwood**. Reproduced in viewer input checks. |
+| BUG-019 | Follow-up | Critical | [Evidence loss on failed checkpoint replacement](#bug-019-evidence-loss-on-failed-checkpoint-replacement) | Restore the checkpoint and its evidence together on failure. | **Patched in Redwood**. Reproduced with a simulated permission error. |
+| BUG-020 | Follow-up | Critical | [Stale PASS after concurrent checkpoint replacement](#bug-020-stale-pass-after-concurrent-checkpoint-replacement) | Lock final verification, publication and checkpoint replacement across processes. | **Patched in Redwood**. Reproduced with a controlled sequence of operations. |
+| BUG-021 | Follow-up | High | [Failed convergence returns exit code zero](#bug-021-failed-convergence-returns-exit-code-zero) | Return a distinct nonzero code for a failed study decision. | **Patched in Redwood**. Reproduced with simulated comparison failures. |
+| BUG-022 | Follow-up | Critical | [Replay misses understated material peaks](#bug-022-replay-misses-understated-material-peaks) | Recompute all material peaks and rated decisions from the fields. | **Patched in Redwood**. Reproduced in synthetic pair replay. |
+| BUG-023 | Follow-up | High | [Replay accepts an incorrect maximum location](#bug-023-replay-accepts-an-incorrect-maximum-location) | Verify the stored readings and percentage at the reported point. | **Patched in Redwood**. Reproduced in synthetic pair replay. |
+| BUG-024 | Follow-up | Critical | [Redwood viewers select the baseline model](#bug-024-redwood-viewers-select-the-baseline-model) | Bind imports to the Redwood study and verify load and supports before rendering. | **Patched in Redwood**. Wrong loader reproduced under module execution. |
+| BUG-025 | Follow-up | High | [Redwood solver module fails at startup](#bug-025-redwood-solver-module-fails-at-startup) | Resolve the Redwood mesh and shared checks consistently in both launch modes. | **Patched in Redwood**. Reproduced with `--help`. |
+| BUG-026 | Follow-up | High | [Verification and solver use different output defaults](#bug-026-verification-and-solver-use-different-output-defaults) | Share output resolution and verify the selected checkpoint directory. | **Patched in Redwood**. Confirmed by source inspection. |
+| BUG-027 | Follow-up | Critical | [Contradictory failure records can pass](#bug-027-contradictory-failure-records-can-pass) | Reconcile stored decisions and counts before publication. | **Patched in Redwood**. Reproduced during synthetic finalization. |
+| BUG-028 | Follow-up | Critical | [Impossible axial stress evidence can pass](#bug-028-impossible-axial-stress-evidence-can-pass) | Check tension and compression together at each one-sided sample. | **Patched in Redwood**. Reproduced with synthetic pair archives. |
+| BUG-029 | Follow-up | High | [Failed revalidation leaves an obsolete PASS](#bug-029-failed-revalidation-leaves-an-obsolete-pass) | Archive a disproven summary consistently across entry points. | **Patched in Redwood**. Reproduced with simulated D3 reassessment. |
+| BUG-030 | Follow-up | Critical | [Array layout can erase elastic forces](#bug-030-array-layout-can-erase-elastic-forces) | Accumulate into a contiguous output buffer and test both memory orders. | **Patched in Redwood**. Reproduced in Redwood with Python loops. |
+| BUG-031 | Follow-up | High | [Integer inputs can erase elastic forces](#bug-031-integer-inputs-can-erase-elastic-forces) | Use floating-point buffers throughout the contractions or reject integer inputs. | **Patched in Redwood**. Reproduced in Redwood with Python loops. |
 | BUG-032 | Follow-up | Critical | [Global residual can miss local stress errors](#bug-032-global-residual-can-miss-local-stress-errors) | Add a scaled residual check and test stress stability across solver tolerances. | **UNPATCHED**. Reproduced with deliberately perturbed fields. |
 | BUG-033 | Follow-up | High | [Interior peaks between samples](#bug-033-interior-peaks-between-samples) | Add interior extrema checks to the sampled screens. | **UNPATCHED**. Sampling limitation reproduced on a synthetic field. |
-| BUG-034 | Follow-up | High | [Shear reversal passes the magnitude screen](#bug-034-shear-reversal-passes-the-magnitude-screen) | Track signed YZ change and eligible reversals alongside magnitude. | **UNPATCHED**. QoI limitation reproduced on synthetic fields. |
-| BUG-035 | Follow-up | Medium | [CSV rounding hides a threshold exceedance](#bug-035-csv-rounding-hides-a-threshold-exceedance) | Export round-trip precision and explicit component decisions. | **UNPATCHED**. Reproduced with the CSV format. |
-| BUG-036 | Follow-up | Critical | [Comparison stamp can misidentify loaded code](#bug-036-comparison-stamp-can-misidentify-loaded-code) | Bind the stamp to imported code and reject source changes. | **UNPATCHED**. Reproduced in two isolated sessions. |
-| BUG-037 | Follow-up | High | [Checkpoint published after mesh replacement](#bug-037-checkpoint-published-after-mesh-replacement) | Recheck the external mesh before invalidating evidence or publishing. | **UNPATCHED**. Reproduced with a simulated mesh reader. |
-| BUG-038 | Follow-up | High | [Invalid mesh setting selects original grid](#bug-038-invalid-mesh-setting-selects-original-grid) | Normalize and validate the mesh selection explicitly. | **UNPATCHED**. Reproduced with six settings. |
+| BUG-034 | Follow-up | High | [Shear reversal passes the magnitude screen](#bug-034-shear-reversal-passes-the-magnitude-screen) | Track signed YZ change and eligible reversals alongside magnitude. | **Patched in Redwood**. QoI limitation reproduced on synthetic fields. |
+| BUG-035 | Follow-up | Medium | [CSV rounding hides a threshold exceedance](#bug-035-csv-rounding-hides-a-threshold-exceedance) | Export round-trip precision and explicit component decisions. | **Patched in Redwood**. Reproduced with the CSV format. |
+| BUG-036 | Follow-up | Critical | [Comparison stamp can misidentify loaded code](#bug-036-comparison-stamp-can-misidentify-loaded-code) | Bind the stamp to imported code and reject source changes. | **Patched in Redwood**. Reproduced in two isolated sessions. |
+| BUG-037 | Follow-up | High | [Checkpoint published after mesh replacement](#bug-037-checkpoint-published-after-mesh-replacement) | Recheck the external mesh before invalidating evidence or publishing. | **Patched in Redwood**. Reproduced with a simulated mesh reader. |
+| BUG-038 | Follow-up | High | [Invalid mesh setting selects original grid](#bug-038-invalid-mesh-setting-selects-original-grid) | Normalize and validate the mesh selection explicitly. | **Patched in Redwood**. Reproduced with six settings. |
 | BUG-039 | Follow-up | High | [Six-point quadrature misses absolute shear](#bug-039-six-point-quadrature-misses-absolute-shear) | Estimate integration error and refine around sign changes. | **UNPATCHED**. Reproduced on identical synthetic fields across meshes. |
-| BUG-040 | Follow-up | High | [Scalar inputs silently populate all free DOFs](#bug-040-scalar-inputs-silently-populate-all-free-dofs) | Validate vector shape before expansion. | **UNPATCHED**. Reproduced in direct operator calls. |
-| BUG-041 | Follow-up | Critical | [Support stress maps can miss interior stresses](#bug-041-support-stress-maps-can-miss-interior-stresses) | Use the 1,387-point evaluation for published stress maps. | **UNPATCHED**. Visualization limitation reproduced on one synthetic element. |
-| BUG-042 | Follow-up | High | [Longitudinal shear can change while convergence passes](#bug-042-longitudinal-shear-can-change-while-convergence-passes) | Check the shear resultant at corresponding points across meshes. | **UNPATCHED**. Coverage limitation reproduced in synthetic comparison and replay. |
+| BUG-040 | Follow-up | High | [Scalar inputs silently populate all free DOFs](#bug-040-scalar-inputs-silently-populate-all-free-dofs) | Validate vector shape before expansion. | **Patched in Redwood**. Reproduced in direct operator calls. |
+| BUG-041 | Follow-up | Critical | [Support stress maps can miss interior stresses](#bug-041-support-stress-maps-can-miss-interior-stresses) | Use the 1,387-point evaluation for published stress maps. | **Patched in Redwood**. Visualization limitation reproduced on one synthetic element. |
+| BUG-042 | Follow-up | High | [Longitudinal shear can change while convergence passes](#bug-042-longitudinal-shear-can-change-while-convergence-passes) | Check the shear resultant at corresponding points across meshes. | **Patched in Redwood**. Coverage limitation reproduced in synthetic comparison and replay. |
 | BUG-043 | Follow-up | High | [Pairwise eligibility can hide a stress drop](#bug-043-pairwise-eligibility-can-hide-a-stress-drop) | Retain eligibility across all three densities at each common point. | **UNPATCHED**. Reproduced with synthetic fields and pair replay. |
 | BUG-044 | Follow-up | High | [Refinement introduces points missing from the first comparison](#bug-044-refinement-introduces-points-missing-from-the-first-comparison) | Evaluate both changes at the same one-sided D3 locations. | **UNPATCHED**. Reproduced with synthetic fields and pair replay. |
-| BUG-045 | Follow-up | Critical | [Solver axes can change without changing the fingerprint](#bug-045-solver-axes-can-change-without-changing-the-fingerprint) | Validate and fingerprint the axes used by the operator before solving and publishing. | **UNPATCHED**. Reproduced in two small solves. |
-| BUG-046 | Follow-up | High | [Direct solver accepts an incorrect load plane](#bug-046-direct-solver-accepts-an-incorrect-load-plane) | Validate the study domain, support planes and traction location at construction. | **UNPATCHED**. Reproduced with four equal-volume domains. |
-| BUG-047 | Follow-up | High | [Standalone comparison removes replay evidence](#bug-047-standalone-comparison-removes-replay-evidence) | Archive superseded artifacts and publish complete pair metadata. | **UNPATCHED**. Reproduced in a successful synthetic comparison. |
-| BUG-048 | Follow-up | High | [Replay failure leaves a published PASS visible](#bug-048-replay-failure-leaves-a-published-pass-visible) | Track replay status separately and gate verified PASS on successful replay. | **UNPATCHED**. Reproduced with an injected replay discrepancy. |
+| BUG-045 | Follow-up | Critical | [Solver axes can change without changing the fingerprint](#bug-045-solver-axes-can-change-without-changing-the-fingerprint) | Validate and fingerprint the axes used by the operator before solving and publishing. | **Patched in Redwood**. Reproduced in two small solves. |
+| BUG-046 | Follow-up | High | [Direct solver accepts an incorrect load plane](#bug-046-direct-solver-accepts-an-incorrect-load-plane) | Validate the study domain, support planes and traction location at construction. | **Patched in Redwood**. Reproduced with four equal-volume domains. |
+| BUG-047 | Follow-up | High | [Standalone comparison removes replay evidence](#bug-047-standalone-comparison-removes-replay-evidence) | Archive superseded artifacts and publish complete pair metadata. | **Patched in Redwood**. Reproduced in a successful synthetic comparison. |
+| BUG-048 | Follow-up | High | [Replay failure leaves a published PASS visible](#bug-048-replay-failure-leaves-a-published-pass-visible) | Track replay status separately and gate verified PASS on successful replay. | **Patched in Redwood**. Reproduced with an injected replay discrepancy. |
 
 ### BUG-014 Mesh-dependent clamp transition
 
@@ -70,19 +87,19 @@ R5-A/B/C are local register labels, not asserted original bug numbers. Exact sou
 
 ### BUG-015 PASS with zero eligible samples
 
-**UNPATCHED** · [Comparison code](../redwood_1500/compare.py)
+**Patched in Redwood** · [Comparison code](../redwood_1500/compare.py)
 
 For both density pairs, supply synthetic one-cell archives with all 1,387 samples per component below the 3 psi floor, empty eligibility and failure masks, zero maxima and matching summaries and hashes. Both `validate_pair()` calls returned true and `study_status()` returned PASS. Return INSUFFICIENT_DATA when any required QoI has no eligible samples in either pair.
 
 ### BUG-016 Incomplete uniform refinement
 
-**UNPATCHED** · [Mesh reader](../redwood_1500/mesh.py)
+**Patched in Redwood** · [Mesh reader](../redwood_1500/mesh.py)
 
 Starting from D1, add symmetric X and Y subdivisions near the outer faces and add Z subdivisions only inside the stub. Repeat once. `parents()` accepted both grids even though 8,640 of 12,288 and then 12,288 of 16,320 beam parents remained unsplit. For the uniform study, verify eight children per beam parent, half widths on each axis and conserved volume. Keep adaptive refinement rules separate.
 
 ### BUG-017 Rounding at the 2% limit
 
-**UNPATCHED** · [Precision checks](../study_checks.py) · [Percentage screen](../redwood_1500/compare.py)
+**Patched in Redwood** · [Precision checks](../study_checks.py) · [Percentage screen](../redwood_1500/compare.py)
 
 At the origin, set only the physical Z derivative of Y displacement to the values below. Use the Redwood shear modulus of 84,700 psi. Run `resolve_thresholds()` followed by `screen()`. Converting exact stresses back to floats before the decision reverses these borderline results.
 
@@ -95,7 +112,7 @@ For eligible magnitudes with positive coarse value a and fine value b, evaluate 
 
 ### BUG-018 Inconsistent viewer evidence
 
-**UNPATCHED** · [QoI viewer](../redwood_1500/view_qoi.py)
+**Patched in Redwood** · [QoI viewer](../redwood_1500/view_qoi.py)
 
 With checkpoint loading and the pair stamp stubbed for an isolated test, supply matching beam IDs and stamp, zero counts and maxima, and nonzero failure bits. The input checks in `maps()` accepted the contradiction. Run the full pair validator before displaying or saving maps and reject inconsistent evidence.
 
@@ -103,25 +120,25 @@ These four isolated tests do not establish that the published D1–D3 results ar
 
 ### BUG-019 Evidence loss on failed checkpoint replacement
 
-**UNPATCHED** · [Checkpoint save](../redwood_1500/solve.py#L115-L116) · Related to BUG-010
+**Patched in Redwood** · [Checkpoint save](../redwood_1500/solve.py#L115-L116) · Related to BUG-010
 
 In a temporary results directory, create an existing D2 checkpoint, both pair JSON files, study.json and a D2 shear image. Simulate a permission error on the final replacement after `invalidate_checkpoint()`. The old checkpoint survived, but both pair reports, the study summary and the image were deleted. Back up affected files and verify that a failed save restores the complete prior state.
 
 ### BUG-020 Stale PASS after concurrent checkpoint replacement
 
-**UNPATCHED** · [Report publication](../study_checks.py#L301)
+**Patched in Redwood** · [Report publication](../study_checks.py#L301)
 
 Stage a PASS for the old D2 checkpoint. After the final input check but before publication, invalidate the old evidence and replace D2. Completing publication left the old PASS alongside the new checkpoint in a synthetic test. Use one cross-process lock for all writers to the results directory. Recheck input fingerprints while holding the lock and keep it through publication. Confirm that a changed checkpoint prevents publication of the stale report.
 
 ### BUG-021 Failed convergence returns exit code zero
 
-**UNPATCHED** · [Comparison CLI](../redwood_1500/compare.py#L437) · [Pair runner](../redwood_1500/shear_average.py#L158)
+**Patched in Redwood** · [Comparison CLI](../redwood_1500/compare.py#L437) · [Pair runner](../redwood_1500/shear_average.py#L158)
 
 With simulated failed pair results, the three-level comparison printed `FAIL` and exited with code 0. Automation relying on exit status alone can mistake that for a passing study. Review also found that standalone `shear_average.py --pair 2` skips the final status decision. The PowerShell launcher separately checks the pair JSON. Return a distinct nonzero code for a failed QoI or material screen and test both single-pair and full-study commands.
 
 ### BUG-022 Replay misses understated material peaks
 
-**UNPATCHED** · [Pair replay](../redwood_1500/audit_round5.py) · [Round 6 caller](../redwood_1500/audit_round6.py) · [Evidence checks](../study_checks.py)
+**Patched in Redwood** · [Pair replay](../redwood_1500/audit_round5.py) · [Round 6 caller](../redwood_1500/audit_round6.py) · [Evidence checks](../study_checks.py)
 
 The pair replay recomputes ZZ and YZ for convergence. It can miss an incorrect material decision because longitudinal shear also depends on XZ.
 
@@ -131,7 +148,7 @@ Recompute all six stress components on both meshes. Compare the five derived mat
 
 ### BUG-023 Replay accepts an incorrect maximum location
 
-**UNPATCHED** · [Pair replay](../redwood_1500/audit_round5.py) · [Evidence checks](../study_checks.py)
+**Patched in Redwood** · [Pair replay](../redwood_1500/audit_round5.py) · [Evidence checks](../study_checks.py)
 
 In a separate run of the synthetic comparison, the maximum YZ change was 1% at (0.05, 0.05, 1.00) in, from 10.00 to 10.10 psi. Change the stored sample index and coordinates to (0, 0, 0.50) in and the readings to 10.00 and 10.05 psi. Retain the 1% maximum and reconcile the embedded summary and hashes. Full pair replay reported zero discrepancies even though the selected point changed by only 0.5%.
 
@@ -141,7 +158,7 @@ Both findings concern synthetic evidence checks. Neither establishes an error in
 
 ### BUG-024 Redwood viewers select the baseline model
 
-**UNPATCHED** · Critical · [Stress viewer](../redwood_1500/view_psi.py) · [QoI viewer](../redwood_1500/view_qoi.py) · Related to BUG-004
+**Patched in Redwood** · Critical · [Stress viewer](../redwood_1500/view_psi.py) · [QoI viewer](../redwood_1500/view_qoi.py) · Related to BUG-004
 
 From the repository root, compare the following launch modes in an isolated output directory. Inspect the selected solver, load, support model and results path at entry to `load()`.
 
@@ -158,7 +175,7 @@ Direct execution selected the 1,500 lbf tapered model. Module execution resolved
 
 ### BUG-025 Redwood solver module fails at startup
 
-**UNPATCHED** · High · [Solver](../redwood_1500/solve.py)
+**Patched in Redwood** · High · [Solver](../redwood_1500/solve.py)
 
 From the repository root, run `python -m redwood_1500.solve --help`. The root mesh module supplies the wrong `HERE`, so the solver looks for `study_checks.py` above the repository and raises `FileNotFoundError` before displaying help.
 
@@ -166,7 +183,7 @@ From the repository root, run `python -m redwood_1500.solve --help`. The root me
 
 ### BUG-026 Verification and solver use different output defaults
 
-**UNPATCHED** · High · [Output paths](../output_paths.py) · [Round 6 launcher](../redwood_1500/run_round6.ps1) · [Round 6 audit](../redwood_1500/audit_round6.py)
+**Patched in Redwood** · High · [Output paths](../output_paths.py) · [Round 6 launcher](../redwood_1500/run_round6.ps1) · [Round 6 audit](../redwood_1500/audit_round6.py)
 
 With `FEM_HEX64_OUTPUT_ROOT` unset at both process and user scope, the solver defaults to `<repo>/outputs`. Both Round 6 entry points default to the sibling directory `<repo>_Outputs`. Verification may fail to find current checkpoints or select a different set. No incorrect production verification was observed.
 
@@ -174,7 +191,7 @@ With `FEM_HEX64_OUTPUT_ROOT` unset at both process and user scope, the solver de
 
 ### BUG-027 Contradictory failure records can pass
 
-**UNPATCHED** · Critical · [Finalization](../redwood_1500/shear_average.py#L119-L155) · [Pair validation](../study_checks.py#L237-L298)
+**Patched in Redwood** · Critical · [Finalization](../redwood_1500/shear_average.py#L119-L155) · [Pair validation](../study_checks.py#L237-L298)
 
 Start with passing synthetic pair archives. In the D1–D2 JSON, retain `passed=true` and `failed_cells=0`, then set `qoi_pass=false`, `used_patch_average=true` and `outside_shear_failures=1`. Finalization overwrote `qoi_pass` with true in the combined summary and published PASS despite the remaining contradictions. The separate Round 6 replay checks some of these fields.
 
@@ -182,7 +199,7 @@ Start with passing synthetic pair archives. In the D1–D2 JSON, retain `passed=
 
 ### BUG-028 Impossible axial stress evidence can pass
 
-**UNPATCHED** · Critical · [Stress decomposition](../redwood_1500/compare.py#L36-L39) · [Eligibility and failure masks](../redwood_1500/compare.py#L220-L242)
+**Patched in Redwood** · Critical · [Stress decomposition](../redwood_1500/compare.py#L36-L39) · [Eligibility and failure masks](../redwood_1500/compare.py#L220-L242)
 
 In synthetic pair archives, mark tension and compression eligible at the same one-sided sample. Report 10 psi for both on each mesh, zero change and no failures. Keep counts, masks and summaries consistent with those entries. Finalization returned PASS even though a single signed ZZ stress cannot yield both positive values on one mesh.
 
@@ -190,7 +207,7 @@ In synthetic pair archives, mark tension and compression eligible at the same on
 
 ### BUG-029 Failed revalidation leaves an obsolete PASS
 
-**UNPATCHED** · High · [D3 command-line path](../redwood_1500/shear_average.py#L158-L172) · [Publication](../study_checks.py#L301)
+**Patched in Redwood** · High · [D3 command-line path](../redwood_1500/shear_average.py#L158-L172) · [Publication](../study_checks.py#L301)
 
 Create a passing synthetic study, remove the required D1–D2 CSV and simulate D3 reassessment through `--pair 3`. Validation rejected the incomplete evidence, but the old `study.json` remained visible as PASS. Direct `finish()` archived the same invalid summary. This case requires no concurrent writer.
 
@@ -200,7 +217,7 @@ These isolated tests used synthetic evidence and stubbed field loading. They do 
 
 ### BUG-030 Array layout can erase elastic forces
 
-**UNPATCHED** · Critical · [System.elastic()](../redwood_1500/hex64.py#L156-L169)
+**Patched in Redwood** · Critical · [System.elastic()](../redwood_1500/hex64.py#L156-L169)
 
 For a Fortran-contiguous displacement field, `np.zeros_like(v)` preserves the memory order. The default C-order `out.reshape(-1, 3)` can then allocate a copy. Accumulation updates the copy and leaves the returned elastic force array at zero.
 
@@ -210,7 +227,7 @@ For a Fortran-contiguous displacement field, `np.zeros_like(v)` preserves the me
 
 ### BUG-031 Integer inputs can erase elastic forces
 
-**UNPATCHED** · High · [Tensor contraction](../redwood_1500/fast.py) · [Operator](../redwood_1500/hex64.py#L156-L169)
+**Patched in Redwood** · High · [Tensor contraction](../redwood_1500/fast.py) · [Operator](../redwood_1500/hex64.py#L156-L169)
 
 The contraction and accumulation buffers inherit the input dtype. Integer buffers truncate fractional intermediate values before the remaining tensor operations.
 
@@ -257,7 +274,7 @@ A synthetic one-parent, eight-child comparison passed both screens and independe
 
 ### BUG-034 Shear reversal passes the magnitude screen
 
-**UNPATCHED** · High · QoI limitation · [Stress components](../redwood_1500/compare.py#L36-L39)
+**Patched in Redwood** · High · QoI limitation · [Stress components](../redwood_1500/compare.py#L36-L39)
 
 Use linear Y displacements with Z slopes of +10/Gyz and −10/Gyz on the coarse and fine meshes respectively, with Gyz in psi. Signed YZ shear changes from +10 to −10 psi. The magnitude comparison and independent replay reported zero failures across 11,096 eligible shear samples. The signed relative change is 200%.
 
@@ -267,7 +284,7 @@ BUG-033 and BUG-034 demonstrate limits of the documented criteria using syntheti
 
 ### BUG-035 CSV rounding hides a threshold exceedance
 
-**UNPATCHED** · Medium · Reporting defect · [CSV export](../redwood_1500/compare.py#L370-L377)
+**Patched in Redwood** · Medium · Reporting defect · [CSV export](../redwood_1500/compare.py#L370-L377)
 
 For coarse and fine readings of 100 and 102.000000000001 psi, the calculated change is 2.0000000000009948%. The internal decision is FAIL. Formatting with `%.12g` writes `2`, so a reader applying the ≤2% rule to the CSV alone can reach the opposite decision.
 
@@ -275,7 +292,7 @@ For coarse and fine readings of 100 and 102.000000000001 psi, the calculated cha
 
 ### BUG-036 Comparison stamp can misidentify loaded code
 
-**UNPATCHED** · Critical · [Comparison stamp](../redwood_1500/compare.py#L115-L131)
+**Patched in Redwood** · Critical · [Comparison stamp](../redwood_1500/compare.py#L115-L131)
 
 The stamp reads current files from disk. An existing Python process can still be executing an earlier implementation when the first stamp is calculated.
 
@@ -285,7 +302,7 @@ The stamp reads current files from disk. An existing Python process can still be
 
 ### BUG-037 Checkpoint published after mesh replacement
 
-**UNPATCHED** · High · [Checkpoint publication](../redwood_1500/solve.py#L107-L116)
+**Patched in Redwood** · High · [Checkpoint publication](../redwood_1500/solve.py#L107-L116)
 
 The solver rechecks the in-memory mesh. A replacement of its external input can go undetected until the next load. In a 64-cell test with 10,140 free unknowns, change the X coordinates supplied by the mesh reader from [0, 1, 2, 3, 4] to [0, 0.75, 2, 3.25, 4] after loading and before CG completes. The solve saved a checkpoint after 100 iterations with relative residual 8.4674e-11. Reload rejected it as stale. Restoring the original mesh allowed reload. This test used a simulated file reader and equivalent SciPy/NumPy contractions.
 
@@ -293,7 +310,7 @@ The solver rechecks the in-memory mesh. A replacement of its external input can 
 
 ### BUG-038 Invalid mesh setting selects original grid
 
-**UNPATCHED** · High · [Mesh selection](../redwood_1500/mesh.py#L15)
+**Patched in Redwood** · High · [Mesh selection](../redwood_1500/mesh.py#L15)
 
 In separate processes, set `HEX64_MESH` before importing the reader. Only `refined` selected the refined grid. The values `REFINED`, `refined` followed by a space, `foo`, an empty string and `original` all selected the original grid without warning.
 
@@ -318,7 +335,7 @@ With zero offset, all six Z quadrature points on the single brick coincide with 
 
 ### BUG-040 Scalar inputs silently populate all free DOFs
 
-**UNPATCHED** · High · [Displacement expansion](../redwood_1500/hex64.py#L141-L145)
+**Patched in Redwood** · High · [Displacement expansion](../redwood_1500/hex64.py#L141-L145)
 
 In a 2,940-free-DOF quarter system, call `System.action()` and `System.precondition()` directly with `0.001`, `np.array([0.001])` and `np.full(2940, 0.001)`. Boolean assignment in `expand()` broadcasts the first two inputs across every free DOF. All three yield the same stiffness-action norm (20,871.04067) and preconditioner output norm (2.0354174). A (2940, 1) column instead raises a NumPy indexing error.
 
@@ -328,7 +345,7 @@ Neither finding establishes an error in the published D1–D3 results.
 
 ### BUG-041 Support stress maps can miss interior stresses
 
-**UNPATCHED** · Critical visualization limitation · [PSI viewer](../redwood_1500/view_psi.py#L14-L49) · [Stress operator](../redwood_1500/compare.py#L54-L80)
+**Patched in Redwood** · Critical visualization limitation · [PSI viewer](../redwood_1500/view_psi.py#L14-L49) · [Stress operator](../redwood_1500/compare.py#L54-L80)
 
 At the 64 supports, first derivatives determine stress directly. The 192 displacement values and 768 mixed derivative DOFs can affect interior stresses without changing those support readings. Unlike BUG-033, the existing 1,387-point screen already detects the following peaks.
 
@@ -345,7 +362,7 @@ At the 64 supports, first derivatives determine stress directly. The 192 displac
 
 ### BUG-042 Longitudinal shear can change while convergence passes
 
-**UNPATCHED** · High convergence coverage limitation · [QoI selection](../redwood_1500/compare.py#L36-L39) · [Material screen](../redwood_1500/compare.py#L133-L142)
+**Patched in Redwood** · High convergence coverage limitation · [QoI selection](../redwood_1500/compare.py#L36-L39) · [Material screen](../redwood_1500/compare.py#L133-L142)
 
 The convergence screen tracks absolute YZ shear. The material screen compares the combined YZ and XZ shear magnitude against 160 psi. Passing both screens does not establish convergence of that resultant.
 
@@ -385,7 +402,7 @@ These synthetic tests demonstrate limitations of the documented pairwise screen.
 
 ### BUG-045 Solver axes can change without changing the fingerprint
 
-**UNPATCHED** · Critical · [Model fingerprint](../redwood_1500/solve.py#L25-L36) · [Operator construction](../redwood_1500/solve.py#L74) · [Checkpoint publication](../redwood_1500/solve.py#L107-L116)
+**Patched in Redwood** · Critical · [Model fingerprint](../redwood_1500/solve.py#L25-L36) · [Operator construction](../redwood_1500/solve.py#L74) · [Checkpoint publication](../redwood_1500/solve.py#L107-L116)
 
 The solver builds its operator from mutable `m.axes`. The fingerprint covers `m.xyz`, `m.cells` and `m.free` but omits the independently allocated axes. Unlike BUG-037, this case requires no external file change.
 
@@ -395,7 +412,7 @@ The solver builds its operator from mutable `m.axes`. The fingerprint covers `m.
 
 ### BUG-046 Direct solver accepts an incorrect load plane
 
-**UNPATCHED** · High · [System constructor](../redwood_1500/hex64.py#L102-L130) · [Model description](../study_checks.py#L36) · [VTK domain check](../redwood_1500/mesh.py#L53)
+**Patched in Redwood** · High · [System constructor](../redwood_1500/hex64.py#L102-L130) · [Model description](../study_checks.py#L36) · [VTK domain check](../redwood_1500/mesh.py#L53)
 
 The direct constructor applies traction at the final Z support while the model description specifies Z = 12 in. The integrated force check alone cannot detect a shifted load plane.
 
@@ -414,7 +431,7 @@ Both tests used equivalent SciPy/NumPy contractions without Numba. BUG-045 used 
 
 ### BUG-047 Standalone comparison removes replay evidence
 
-**UNPATCHED** · High · [Standalone comparison](../redwood_1500/compare.py#L437) · [Publication](../study_checks.py#L301-L331)
+**Patched in Redwood** · High · [Standalone comparison](../redwood_1500/compare.py#L437) · [Publication](../study_checks.py#L301-L331)
 
 In a temporary results directory, populate the files listed by `pair_names(2)` and run the `compare.py --pair 2` entry point with synthetic Hermite fields. After a successful comparison, only the replacement `D1_D2.csv` and `D1_D2.npz` remained from that set. Publication removed the pair JSON, both study summaries, the supplemental shear CSV, three QoI images and `before_after.csv`. The embedded NPZ summary cannot by itself supply the pair JSON required for replay.
 
@@ -422,7 +439,7 @@ In a temporary results directory, populate the files listed by `pair_names(2)` a
 
 ### BUG-048 Replay failure leaves a published PASS visible
 
-**UNPATCHED** · High · [Round 6 launcher](../redwood_1500/run_round6.ps1#L27-L30) · [Study publication](../redwood_1500/shear_average.py#L151) · [Independent audit](../redwood_1500/audit_round6.py#L66-L101)
+**Patched in Redwood** · High · [Round 6 launcher](../redwood_1500/run_round6.ps1#L27-L30) · [Study publication](../redwood_1500/shear_average.py#L151) · [Independent audit](../redwood_1500/audit_round6.py#L66-L101)
 
 The full launcher publishes the numerical decision before independent replay. In an isolated test, publish a synthetic passing study, then inject one cell-component discrepancy into the D1–D2 replay result. The audit exited with an error, which the launcher checks, but the published files remained byte-for-byte unchanged. A reader of `study.json` alone still sees PASS without any record of the replay failure.
 

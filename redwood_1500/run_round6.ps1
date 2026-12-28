@@ -4,13 +4,6 @@ $previousOutput = $env:FEM_HEX64_OUTPUT_ROOT
 $previousMesh = $env:HEX64_MESH
 Push-Location (Split-Path -Parent $PSScriptRoot)
 try {
-    if (!$env:FEM_HEX64_OUTPUT_ROOT) {
-        $env:FEM_HEX64_OUTPUT_ROOT = [Environment]::GetEnvironmentVariable('FEM_HEX64_OUTPUT_ROOT','User')
-    }
-    if (!$env:FEM_HEX64_OUTPUT_ROOT) {
-        $project = (Get-Location).Path
-        $env:FEM_HEX64_OUTPUT_ROOT = "${project}_Outputs"
-    }
     $env:HEX64_MESH = 'refined'
     & python -m pytest -q test_round6.py
     if ($LASTEXITCODE) { throw 'Round 6 targeted regressions failed' }

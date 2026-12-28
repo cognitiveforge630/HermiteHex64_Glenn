@@ -34,7 +34,7 @@ def reconstruct(q):
 
 @njit(parallel=True, cache=True)
 def contract(ptr, cols, data, x, n, stride):
-    out = np.empty_like(x)
+    out = np.empty(x.shape, dtype=np.float64)
     block = min(stride, 2048)
     blocks = (stride + block - 1) // block
     for job in prange(x.size // stride * blocks):
@@ -55,6 +55,8 @@ def contract(ptr, cols, data, x, n, stride):
 
 @njit(parallel=True, cache=True)
 def accumulate(out, v, d):
+    if not isinstance(out[0, 0], float):
+        raise TypeError("Expected float64 accumulator")
     for i in prange(len(v)):
         for j in range(3):
             out[i, j] += v[i, 0] * d[0, j] + v[i, 1] * d[1, j] + v[i, 2] * d[2, j]

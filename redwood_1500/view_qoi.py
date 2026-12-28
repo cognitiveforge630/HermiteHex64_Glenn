@@ -4,14 +4,35 @@
 
 import argparse
 import time
+if __package__:
+    from .shear_average import checked_pair, checks
+else:
+    from shear_average import checked_pair, checks
 import numpy as np
 import pyvista as pv
-from compare import FIELDS, LIMIT, pair_stamp
-from solve import load
-from mesh import RESULTS, require
+if __package__:
+    from .compare import FIELDS, LIMIT, pair_stamp
+else:
+    from compare import FIELDS, LIMIT, pair_stamp
+if __package__:
+    from .solve import load, hex64
+else:
+    from solve import load, hex64
+if __package__:
+    from .mesh import RESULTS, require
+else:
+    from mesh import RESULTS, require
 
 
 def maps(level):
+    require(hex64.LOAD == 1500 and hex64.PAD_IN == 1 and hex64.K_MAX == .089 * hex64.E,
+            "Expected the Redwood 1500 lbf tapered bearing model")
+    with checks.result_lock(RESULTS):
+        checked_pair(RESULTS, level)
+        return _maps(level)
+
+
+def _maps(level):
     name = f"D{level - 1}_D{level}"
     load(level - 1)
     m, _ = load(level)
@@ -40,7 +61,7 @@ def display(field, level, parts, save):
     j = FIELDS.index(field)
     failed = worst[:, j] > LIMIT
     values = np.where(counts[0, :, j] > 0, worst[:, j], np.nan)
-    title = f"Hex64 1500 lbf   /   D{level - 1} to D{level}   /   {field.title()}"
+    title = f"Hex64 {hex64.LOAD:g} lbf   /   D{level - 1} to D{level}   /   {field.title()}"
     p = pv.Plotter(title=title, off_screen=save, window_size=(1500, 930))
     p.set_background("#091321")
     p.enable_depth_peeling(number_of_peels=12, occlusion_ratio=0)

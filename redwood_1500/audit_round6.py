@@ -1,4 +1,4 @@
-"""Read-only diagnostics. No CG, evidence publication, or checkpoint copies."""
+"""Stored-field diagnostics. Full replay records verification in study.json."""
 import argparse
 from contextlib import contextmanager
 import json
@@ -45,7 +45,10 @@ def probe(c):
 
 
 def constraints(m,v,level):
-    from fast import PARITY
+    if __package__:
+        from .fast import PARITY
+    else:
+        from fast import PARITY
     raw = m.grid.cells_dict[12]
     if (raw.dtype.kind not in "iu" or raw.min() < 0 or raw.max() >= len(m.xyz)
             or not np.array_equal(raw,m.cells)):
@@ -63,8 +66,33 @@ def constraints(m,v,level):
     print(f"D{level} original connectivity, deep clamp and reflection checks passed")
 
 
-def replay(c,root):
-    import audit_round5 as r5
+def replay(c, root):
+    from tempfile import NamedTemporaryFile
+    summary = root / "study.json"
+    with c.checks.result_lock(root):
+        study = json.loads(summary.read_bytes())
+
+        def record(state):
+            study.update(verification=state,
+                         verified_pass=state == "VERIFIED" and study["status"] == "PASS")
+            with NamedTemporaryFile(dir=root, delete=False, mode="w") as stream:
+                json.dump(study, stream, indent=2, allow_nan=False)
+            Path(stream.name).replace(summary)
+
+        record("RUNNING")
+        try:
+            _verify(c, root)
+        except BaseException:
+            record("FAILED")
+            raise
+        record("VERIFIED")
+
+
+def _verify(c,root):
+    if __package__:
+        from . import audit_round5 as r5
+    else:
+        import audit_round5 as r5
     summary = root / "study.json"
     snapshot = summary.read_bytes()
     study = json.loads(snapshot)
@@ -105,15 +133,11 @@ if __name__ == "__main__":
     parser.add_argument("--full", action="store_true")
     args = parser.parse_args()
     os.environ["HEX64_MESH"] = "refined"
-    configured = os.environ.get("FEM_HEX64_OUTPUT_ROOT")
-    project = Path(__file__).resolve().parents[1]
-    if not configured:
-        configured = str(project.with_name(project.name + "_Outputs"))
-        os.environ["FEM_HEX64_OUTPUT_ROOT"] = configured
-    root = Path(configured)/"redwood_1500"/"yz_refined"
-    if not root.is_absolute() or not root.is_dir():
-        raise SystemExit("Set FEM_HEX64_OUTPUT_ROOT to the existing absolute output root")
-    import compare
+    if __package__:
+        from . import compare
+    else:
+        import compare
+    root = compare.RESULTS
     with threadpool_limits(4,user_api="blas"):
         probe(compare)
         if args.full:

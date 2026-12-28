@@ -4,51 +4,47 @@
 import argparse
 import numpy as np
 import pyvista as pv
-from hex64 import D
-from solve import load
-from mesh import RESULTS, require
+if __package__:
+    from .hex64 import D
+else:
+    from hex64 import D
+if __package__:
+    from .solve import load, hex64
+else:
+    from solve import load, hex64
+if __package__:
+    from .mesh import RESULTS, require
+else:
+    from mesh import RESULTS, require
 
 FIELDS = ("von_mises", "compression", "tension", "shear")
 
 
 def stress_maps(m, v):
-    # Odd tensor indices hold physical slopes. Read all 64 supports per brick.
+    if __package__:
+        from .compare import local, tensor
+    else:
+        from compare import local, tensor
     ids = np.flatnonzero(m.beam)
     values = np.empty((len(ids), 4))
-    for start in range(0, len(ids), 2048):
-        batch = ids[start : start + 2048]
-        i, j, k = [
-            6 * np.searchsorted(axis, x)[:, None] + 2 * np.arange(4)
-            for axis, x in zip(m.axes, m.lo[batch].T)
-        ]
-        i, j = i[:, :, None, None], j[:, None, :, None]
-        dx = v[i + 1, j, k[:, None, None, :]]
-        dy = v[i, j + 1, k[:, None, None, :]]
-        dz = v[i, j, k[:, None, None, :] + 1]
-        strain = np.stack(
-            [
-                dx[..., 0],
-                dy[..., 1],
-                dz[..., 2],
-                dy[..., 0] + dx[..., 1],
-                dz[..., 1] + dy[..., 2],
-                dz[..., 0] + dx[..., 2],
-            ],
-            axis=-1,
-        )
-        x, y, z, xy, yz, zx = np.moveaxis(strain @ D.T, -1, 0)
-        vm = np.sqrt(
-            ((x - y) ** 2 + (y - z) ** 2 + (z - x) ** 2) / 2
-            + 3 * (xy**2 + yz**2 + zx**2)
-        )
-        values[start : start + len(batch)] = np.stack(
-            [vm, (-z).clip(0), z.clip(0), abs(yz)], axis=-1
-        ).max(axis=(1, 2, 3))
+    widths, index = np.unique(m.h[ids], axis=0, return_inverse=True)
+    for group, h in enumerate(widths):
+        plan = tensor.factors(h, np.zeros(3), h)
+        rows = np.flatnonzero(index.ravel() == group)
+        for start in range(0, len(rows), 64):
+            batch = rows[start:start+64]
+            stress = tensor.primary(local(m, v, ids[batch]), plan)
+            require(stress.shape == (len(batch), 1387, 6), "Incomplete PSI samples")
+            x, y, z, xy, yz, zx = np.moveaxis(stress, -1, 0)
+            vm = np.sqrt(((x-y)**2 + (y-z)**2 + (z-x)**2)/2 + 3*(xy**2+yz**2+zx**2))
+            values[batch] = np.stack([vm, (-z).clip(0), z.clip(0), abs(yz)], axis=-1).max(1)
     require(np.isfinite(values).all(), "Invalid stress")
     return ids, values
 
 
 def export(level):
+    require(hex64.LOAD == 1500 and hex64.PAD_IN == 1 and hex64.K_MAX == .089 * hex64.E,
+            "Expected the Redwood 1500 lbf tapered bearing model")
     mesh, v = load(level)
     ids, values = stress_maps(mesh, v)
     beam = mesh.grid.extract_cells(ids)
@@ -91,10 +87,10 @@ def export(level):
             "von_mises": "von Mises",
         }[field]
         p.add_text(
-            f"Hex64 1500 lbf   /   D{level}   /   {label}", font_size=20, color="white"
+            f"Hex64 {hex64.LOAD:g} lbf   /   D{level}   /   {label}", font_size=20, color="white"
         )
         p.add_text(
-            f"64 supports per element   /   Beam peak {data.max():,.2f} PSI   /   Stub excluded",
+            f"1,387 samples per element   /   Beam peak {data.max():,.2f} PSI   /   Stub excluded",
             position="lower_right",
             font_size=15,
             color="white",

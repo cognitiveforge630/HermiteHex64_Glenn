@@ -32,7 +32,7 @@ def watch(c):
         refs.append(batch)
         return values
 
-    def observe(a, b, coarse, fine, h, k, d, points, D):
+    def observe(a, b, coarse, fine, h, k, d, points, D, decisions=None):
         if len(refs) != 2:
             raise ValueError("Expected two sets of material peaks")
         stats["material_peaks_near_limit"] += sum(
@@ -45,7 +45,7 @@ def watch(c):
         rows, cols = np.nonzero(near.any(axis=2))
         if len(rows):
             x, y = a.copy(), b.copy()
-        checked = resolve(a, b, coarse, fine, h, k, d, points, D)
+        checked = resolve(a, b, coarse, fine, h, k, d, points, D, decisions)
         if checked != len(rows):
             raise ValueError("Precision trigger changed. Update the audit.")
         stats["rechecked_locations"] += checked

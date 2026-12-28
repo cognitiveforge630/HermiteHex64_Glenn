@@ -10,8 +10,11 @@ from compare import POINTS, operator, D
 
 @pytest.mark.parametrize("variant", ["continuous", "spring_z0", "tapered", "redwood_1500"])
 def test_variant(variant):
+    tests = ["test_hex64.py"]
+    if variant == "redwood_1500":
+        tests.append("test_repairs.py")
     result = subprocess.run(
-        [sys.executable, "-m", "pytest", "-q", "-s", "test_hex64.py"],
+        [sys.executable, "-m", "pytest", "-q", "-s", *tests],
         cwd=Path(__file__).parent / variant, capture_output=True, text=True,
     )
     assert result.returncode == 0, result.stdout + result.stderr

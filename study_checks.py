@@ -55,9 +55,11 @@ def check_checkpoint(data, v, current, parameters, level, *, previous=None):
     if not (type(residual) is float and 0 <= residual <= 1e-8
             and type(steps) is int and 1 <= steps <= 20000):
         raise ValueError("Invalid solver metadata")
+    prior = previous if isinstance(previous, tuple) else (previous,)
+    allowed = [current] + [key for key in prior if key is not None]
     saved, digest = data["model"].item(), data["digest"].item()
     if "version" in data:
-        if (data["version"].item() != 2 or (saved != current and (previous is None or saved != previous))
+        if (data["version"].item() != 2 or saved not in allowed
                 or data["parameters"].item() != parameters or data["level"].item() != level
                 or digest != field_digest(v, saved, parameters, level, residual, steps)):
             raise ValueError("Invalid or stale state")
@@ -65,7 +67,7 @@ def check_checkpoint(data, v, current, parameters, level, *, previous=None):
         # Only the exact eleven audited fields are eligible for legacy reuse.
         records = json.loads(Path(__file__).with_name("checkpoint_compatibility.json").read_text())
         if ([saved, digest, level, residual, steps] not in
-                [records.get(current), records.get(previous)]
+                [records.get(key) for key in allowed]
                 or digest != sha256(v).hexdigest()):
             raise ValueError("Unverified legacy state")
 
@@ -97,6 +99,11 @@ def prior_source_id(current):
 
 
 _ROUND6_SOURCE_PAIRS = {'87e4b74f3b1d93418c4e2f3d62bf96e8437df0a208b7a15d10b975d858cfea44': '688e33c0e70e59096fb7e512d720f05d004a3bfebe2b8b6fed38f69faa5797ec', '45638ef9cb39371def32e3eb199eb6c51bc0dfdc0902910983608358c84f3c78': 'de062a7ce58eb992ab65ba2d28bccdfb1940f4625ed157a5308c69cb00d24c3c', 'b00510f6131f10bf979a2bb1e44eec7412a4e0f23f9d78f7021652d744eb7aa4': '6045c13778374c76c6608325f0ebc72dbcb5836a96d87221d3f11c8e5419477d', '5171053181b31c1d2eeb70dba527e8d69edbdae15a95e086df3704eaed98e1a0': '784768e2c3ad969952cb9a9a6c5d4a5590f3b0ebbe1a822a81d7e28718e073b2', '820abacf77a2263ca44c78f6bc9318ce6eabb22b222e17cbcf1f8c26304bad3f': 'cee30fdbdb4ec9efc6c3218441b47d0fa8db11d36949495f1d9a29a9eba2c0b3'}
+
+
+# Redwood guards and axis identity changed. Prior states still require exact
+# model, field and parameter checks, including equilibrium for version 2.
+_ROUND6_SOURCE_PAIRS["40c0f1adcbccada0c779664de37d5bfa52f7b31efaafd68cf4e3bd9ef0e37ccd"] = "820abacf77a2263ca44c78f6bc9318ce6eabb22b222e17cbcf1f8c26304bad3f"
 
 
 def verify_equilibrium(v, system):
@@ -268,7 +275,8 @@ def validate_pair(root, level, report, mesh, stamp, points, references=None):
             batch = slice(start, start+4096)
             check(np.array_equal(np.bitwise_count(bits[batch]).sum(2), counts[1, batch]))
         bad = (worst > 2).any(axis=1)
-        check(report["failed_cells"] == int(bad.sum()) and report["passed"] is (not bad.any()))
+        passed = not bad.any() and (references is None or bool(counts[0].any(axis=0).all()))
+        check(report["failed_cells"] == int(bad.sum()) and report["passed"] is passed)
         for j, name in enumerate(("tension", "compression", "shear")):
             item = report[name]
             eligible, failed = map(int, counts[:, :, j].sum(axis=1))
@@ -276,15 +284,23 @@ def validate_pair(root, level, report, mesh, stamp, points, references=None):
             value = worst[i, j]
             xyz = mesh.lo[ids[i]] + mesh.h[ids[i]] * points[where[i, j]]
             check(item["eligible"] == eligible and item["below_floor"] == total - eligible
-                  and item["failed"] == failed and item["passed"] is (failed == 0)
+                  and item["failed"] == failed and item["passed"] is (failed == 0 and (references is None or eligible > 0))
                   and item["failed_cells"] == int((worst[:, j] > 2).sum())
                   and item["max_pct"] == (float(value) if np.isfinite(value) else "infinite")
                   and item["element"] == ids[i] and np.array_equal(item["xyz"], xyz))
 
     with prefix.with_suffix(".csv").open() as stream:
-        check(stream.readline().strip() == "element_id,tension_pct,compression_pct,shear_pct")
+        header = "element_id,tension_pct,compression_pct,shear_pct"
+        if references is not None:
+            header += ",tension_failed,compression_failed,shear_failed"
+        check(stream.readline().strip() == header)
         for i in np.flatnonzero(bad):
-            check(stream.readline().strip() == "%d,%.12g,%.12g,%.12g" % (ids[i], *worst[i]))
+            if references is None:
+                expected = "%d,%.12g,%.12g,%.12g" % (ids[i], *worst[i])
+            else:
+                expected = "%d,%.17g,%.17g,%.17g,%d,%d,%d" % (
+                    ids[i], *worst[i], *(counts[1,i] > 0))
+            check(stream.readline().strip() == expected)
         check(not stream.read())
     if references is not None:
         rows = report["sampled_psi"]
@@ -294,17 +310,38 @@ def validate_pair(root, level, report, mesh, stamp, points, references=None):
                   and all(np.isfinite(x) and x >= 0 for x in row.values()))
         within = all(row[k] <= limit for row in rows for k, limit in references.items())
         check(report["within_references"] is within)
-    return not bad.any()
+    return passed
 
 
 @contextmanager
-def publication(root, levels):
+def result_lock(root):
+    """Serialize writers across processes, releasing automatically on process exit."""
+    import os
+    with (root.parent / ("." + root.name + ".lock")).open("a+b") as stream:
+        if os.name == "nt":
+            import msvcrt
+            stream.seek(0)
+            msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+
+
+@contextmanager
+def publication(root, levels, *, checkpoint=None):
     """Stage on the same volume. Restore all previous artifacts on commit error."""
-    with TemporaryDirectory(dir=root, prefix=".compare-") as tmp:
+    with result_lock(root), TemporaryDirectory(dir=root, prefix=".compare-") as tmp:
         stage = Path(tmp)
         yield stage
         ready = sorted(stage.iterdir(), key=lambda p: p.name in ("report.json", "study.json"))
         names = set()
+        if checkpoint is not None:
+            levels = [i for i in (2, 3) if checkpoint in (i-1, i)]
+            if checkpoint == 1:
+                names.update(("D2_D3.json", "D2_D3_shear_average.csv"))
+            names.update(f"D{checkpoint}_{field}_psi.png"
+                         for field in ("von_mises", "compression", "tension", "shear"))
         for level in levels:
             names.update(pair_names(level))
         names.update(p.name for p in ready)
@@ -371,7 +408,7 @@ def _line_derivative(data, t, width, values_only):
     return sum(d*a + s*b for d,s,a,b in zip(differences, slopes, g[::2], g[1::2]))
 
 
-def precise_stress(jets, width, offset, size, point, D, affine):
+def precise_stress(jets, width, offset, size, point, D, affine, *, rational=False):
     """Recover all signed stresses at the original one-sided physical point."""
     widths = [Fraction(float(x)) for x in width]
     coords = [(Fraction(float(d)) + Fraction(float(k)) *
@@ -395,8 +432,8 @@ def precise_stress(jets, width, offset, size, point, D, affine):
 
     strain = [derivative(i,i) for i in range(3)]
     strain.extend(derivative(i,j)+derivative(j,i) for i,j in ((0,1),(1,2),(0,2)))
-    return np.array([float(sum(Fraction(float(w))*x for w,x in zip(row,strain) if w))
-                     for row in D])
+    result = [sum(Fraction(float(w))*x for w,x in zip(row,strain) if w) for row in D]
+    return result if rational else np.asarray(result, dtype=float)
 
 
 def _precise_qoi(jets, width, offset, size, point, D, affine):
@@ -414,22 +451,36 @@ def threshold_candidates(old, new):
             ((old > 0.) & (old <= 1e-8) & (new >= 3.)))
 
 
-def resolve_thresholds(old, new, coarse, fine, h, k, d, points, D):
+def resolve_thresholds(old, new, coarse, fine, h, k, d, points, D, decisions=None):
     """Re-evaluate borderline points. The trigger never changes the acceptance limits."""
     near = threshold_candidates(old, new)
     rows, samples = np.nonzero(near.any(axis=2))
     if not len(rows):
         return 0
-    for values, gather, width, offset in ((old, coarse, h, d), (new, fine, k, np.zeros(3))):
-        jets = gather().reshape(-1,8,8,8,3)
-        for row in np.unique(rows):
-            affine = _affine_gradient(jets[row], width)
-            selected = samples[rows == row]
-            if affine is not None:
-                exact = _precise_qoi(jets[row], width, offset, k, points[selected[0]], D, affine)
-                values[row, selected] = np.where(near[row, selected], exact, values[row, selected])
-            else:
-                for sample in selected:
-                    exact = _precise_qoi(jets[row], width, offset, k, points[sample], D, None)
-                    values[row, sample] = np.where(near[row, sample], exact, values[row, sample])
+    left = coarse().reshape(-1,8,8,8,3)
+    right = fine().reshape(-1,8,8,8,3)
+    for row, sample in zip(rows, samples):
+        def exact(jets, width, offset):
+            stress = precise_stress(jets[row], width, offset, k, points[sample], D,
+                                    None, rational=True)
+            return max(stress[2], 0), max(-stress[2], 0), abs(stress[4])
+        a, b = exact(left, h, d), exact(right, k, np.zeros(3))
+        for j in np.flatnonzero(near[row, sample]):
+            pos = row, sample, j
+            old[pos], new[pos] = float(a[j]), float(b[j])
+            if decisions is not None:
+                eligible = max(a[j], b[j]) >= 3
+                pct = 0.
+                if eligible:
+                    ratio = 100 * abs(b[j]-a[j]) / a[j] if a[j] else np.inf
+                    pct = float(ratio)
+                    # Preserve the decision if a strict exceedance rounds to 2.
+                    if ratio > 2 and pct == 2.:
+                        pct = np.nextafter(2., np.inf)
+                decisions[pos] = eligible, pct
     return len(rows)
+
+
+def apply_decisions(eligible, pct, decisions):
+    for pos, (keep, change) in decisions.items():
+        eligible[pos], pct[pos] = keep, change

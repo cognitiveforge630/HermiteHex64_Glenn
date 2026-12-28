@@ -16,7 +16,7 @@ def test_cardinal():
 
 def test_affine_energy_and_stress():
     # Synthetic single brick, arbitrary displacement gradient and physical slopes.
-    axes = [np.array([0.0, 4.0]), np.array([0.0, 8.0]), np.array([-3.0, 12.0])]
+    axes = [np.array([0.0, 4.0]), np.array([0.0, 8.0]), np.array([-3.0, -1.0, 0.0, 12.0])]
     a = System(axes)
     v = np.zeros_like(a.free, dtype=float)
     G = np.arange(1.0, 10.0).reshape(3, 3) / 100
@@ -29,7 +29,7 @@ def test_affine_energy_and_stress():
     np.testing.assert_allclose(
         np.vdot(v, a.elastic(v)), 480 * strain @ D @ strain, rtol=1e-10
     )
-    p = v.ravel() @ operator(POINTS, [4, 8, 15])
+    p = v[:, :, :8].ravel() @ operator(POINTS, [4, 8, 2])
     np.testing.assert_allclose(
         p.reshape(-1, 2), np.tile((D @ strain)[[2, 4]], (1387, 1)), rtol=1e-9
     )
@@ -89,7 +89,7 @@ def test_first_run_checkpoint(tmp_path, monkeypatch):
     monkeypatch.setattr(solve, "RESULTS", path)
     m = SimpleNamespace(
         axes=[np.arange(3.0), np.arange(3.0), np.arange(2.0)],
-        xyz=np.zeros((1, 3)),
+        xyz=np.array([[0.,0.,0.], [1.,1.,1.], [2.,2.,1.]]),
         cells=np.zeros((1, 8)),
         free=np.ones(1),
     )
@@ -169,7 +169,7 @@ def test_patch():
     a = read(1)
     for i in (2, 3):
         b = read(i)
-        ids, p = parents(a, b)
+        ids, p = parents(a, b, ratio=2**(i-1))
         np.testing.assert_array_equal(in_patch(a, p), in_patch(b, ids))
         assert in_patch(b, ids).any()
 
@@ -204,8 +204,15 @@ def build_pairs(tmp_path, monkeypatch, factor=1.0, workers=0):
         v = np.zeros((6 * n + 2,) * 3 + (3,))
         v[::2, ::2, ::2, 1] = support(axis) * 0.0002
         v[::2, ::2, 1::2, 1] = 0.0002
+        # Axial strain changes sign across X, with no additional YZ shear.
+        x = support(axis)[:, None, None] - 0.125
+        z = support(axis)[None, None, :]
+        v[::2, ::2, ::2, 2] = 0.0001*x*z
+        v[1::2, ::2, ::2, 2] = 0.0001*z
+        v[::2, ::2, 1::2, 2] = 0.0001*x
+        v[1::2, ::2, 1::2, 2] = 0.0001
         if level == 2:
-            v *= factor
+            v[...,1] *= factor
         states[level] = (m, v)
         np.savez(tmp_path / f"D{level}.npz", model="test", digest=str(level))
     for mod in (compare, sa):
@@ -227,7 +234,7 @@ def test_tensor_decisions(tmp_path, monkeypatch):
     for r in json.loads((tmp_path/"study.json").read_text())["pairs"]:
         assert r["tensor_workers"] == 2
         assert r["shear"]["failed"] == r["samples_per_component"]
-        assert r["tension"]["eligible"] == r["compression"]["eligible"] == 0
+        assert min(r["tension"]["eligible"], r["compression"]["eligible"]) > 0
 
 
 def test_tensor_guard():
@@ -252,7 +259,7 @@ def test_three_level_report(tmp_path, monkeypatch):
     assert r["status"] == "PASS"
     for pair in r["pairs"]:
         np.testing.assert_allclose(
-            pair["sampled_psi"][1]["shear_parallel"], 0.0002 * D[4, 4]
+            pair["sampled_psi"][1]["shear_parallel"], np.hypot(0.0002 * D[4, 4], 0.000025 * D[5, 5])
         )
 
 def test_clamp_failure_cannot_pass(tmp_path, monkeypatch):
@@ -266,10 +273,9 @@ def test_clamp_failure_cannot_pass(tmp_path, monkeypatch):
         assert not r["qoi_pass"] and not r["used_patch_average"]
         r["qoi_pass"] = True  # A stale override must not control the final decision.
         path.write_text(json.dumps(r))
-    with pytest.raises(SystemExit) as exc:
+    with pytest.raises(ValueError, match="Contradictory"):
         sa.finish()
-    assert exc.value.code == 2
-    assert json.loads((tmp_path / "study.json").read_text())["status"] == "FAIL"
+    assert not (tmp_path / "study.json").exists()
 
 
 def test_duplicate_shear_column_rejected(tmp_path, monkeypatch):
@@ -378,6 +384,8 @@ def test_both_material_screens_required():
     from compare import study_status
     pairs = [dict(pair=name, passed=True, within_references=True)
              for name in ("D1_D2", "D2_D3")]
+    for pair in pairs:
+        pair.update({k: {"eligible": 1} for k in ("tension","compression","shear")})
     assert study_status(pairs) == "PASS"
     for pair in pairs:
         pair["within_references"] = False

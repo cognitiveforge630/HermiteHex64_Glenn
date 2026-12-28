@@ -10,9 +10,9 @@ VARIABLE = "FEM_HEX64_OUTPUT_ROOT"
 VARIANTS = ("baseline", "continuous", "spring_z0", "tapered", "redwood_1500")
 
 
-def load_reader(study):
+def load_reader(study, package="mesh"):
     """Keep the mesh reader at its fingerprinted location, separate from output policy."""
-    spec = spec_from_file_location("mesh._reader", study / "mesh.py")
+    spec = spec_from_file_location(package + "._reader", study / "mesh.py")
     reader = module_from_spec(spec)
     sys.modules[spec.name] = reader
     spec.loader.exec_module(reader)
