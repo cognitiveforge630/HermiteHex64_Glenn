@@ -42,6 +42,8 @@ All entries were discovered on 2026-12-27; exact times unavailable. Corrective a
 | BUG-036 | Follow-up | Critical | [Comparison stamp can misidentify loaded code](#bug-036-comparison-stamp-can-misidentify-loaded-code) | Bind the stamp to imported code and reject source changes. | **UNPATCHED**. Reproduced in two isolated sessions. |
 | BUG-037 | Follow-up | High | [Checkpoint published after mesh replacement](#bug-037-checkpoint-published-after-mesh-replacement) | Recheck the external mesh before invalidating evidence or publishing. | **UNPATCHED**. Reproduced with a simulated mesh reader. |
 | BUG-038 | Follow-up | High | [Invalid mesh setting selects original grid](#bug-038-invalid-mesh-setting-selects-original-grid) | Normalize and validate the mesh selection explicitly. | **UNPATCHED**. Reproduced with six settings. |
+| BUG-039 | Follow-up | High | [Six-point quadrature misses absolute shear](#bug-039-six-point-quadrature-misses-absolute-shear) | Estimate integration error and refine around sign changes. | **UNPATCHED**. Reproduced on identical synthetic fields across meshes. |
+| BUG-040 | Follow-up | High | [Scalar inputs silently populate all free DOFs](#bug-040-scalar-inputs-silently-populate-all-free-dofs) | Validate vector shape before expansion. | **UNPATCHED**. Reproduced in direct operator calls. |
 
 ### BUG-014 Mesh-dependent clamp transition
 
@@ -290,6 +292,31 @@ In separate processes, set `HEX64_MESH` before importing the reader. Only `refin
 **Patch and regression test.** Trim whitespace and normalize case. Accept only `refined` and `original`, reject empty or unknown values, and preserve the refined default when unset. Check both the mesh filename and output directory for every accepted case.
 
 No impact on the published RC1 study was established for these three findings. The documented launcher explicitly selects `refined`.
+
+### BUG-039 Six-point quadrature misses absolute shear
+
+**UNPATCHED** · High · [Shear integration](../redwood_1500/shear_average.py#L10-L29) · [Volume averages](../redwood_1500/shear_average.py#L40-L59)
+
+On the unit cube, prescribe YZ shear in psi as `a + 50 P6(2z − 1)`, where P6 is the sixth Legendre polynomial. Integrate shear divided by the YZ shear modulus along Z to obtain Y displacement. Supply the corresponding physical slopes and sample the same field on 1, 8 and 64 uniform bricks. Compare the volume-weighted six-point-per-axis result with the exact mean magnitude obtained by splitting the integral at the stress zeros.
+
+| Offset a (psi) | Exact mean (psi) | 1 brick | 8 bricks | 64 bricks |
+|---:|---:|---:|---:|---:|
+| 0 | 11.9247 | ≈ 0 | 12.6207 | 12.0133 |
+| 5 | 12.2767 | 5.0000 | 13.1565 | 11.3463 |
+
+With zero offset, all six Z quadrature points on the single brick coincide with roots. With a 5 psi offset, the diagnostic reports a 163.13% change from 1 to 8 bricks for an unchanged field. These averages are supplemental. The strict pointwise acceptance screen is separate.
+
+**Patch and regression test.** Compare successive quadrature orders, subdivide around sign changes and flag unresolved integrals. Check both fields against their exact mean magnitudes on every mesh and verify that refinement alone produces no change beyond integration tolerance.
+
+### BUG-040 Scalar inputs silently populate all free DOFs
+
+**UNPATCHED** · High · [Displacement expansion](../redwood_1500/hex64.py#L141-L145)
+
+In a 2,940-free-DOF quarter system, call `System.action()` and `System.precondition()` directly with `0.001`, `np.array([0.001])` and `np.full(2940, 0.001)`. Boolean assignment in `expand()` broadcasts the first two inputs across every free DOF. All three yield the same stiffness-action norm (20,871.04067) and preconditioner output norm (2.0354174). A (2940, 1) column instead raises a NumPy indexing error.
+
+**Patch and regression test.** Require the expected vector length before assignment. Explicitly normalize or reject column vectors. Test scalars, singleton arrays, incorrect lengths and valid vectors through both operators. The isolated test used equivalent NumPy/SciPy contractions. The standard CG workflow supplies full-length vectors.
+
+Neither finding establishes an error in the published D1–D3 results.
 
 ## Additional initial findings
 
