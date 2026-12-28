@@ -1,0 +1,37 @@
+# Chronological bug register
+
+All entries were discovered on 2026-12-27; exact times unavailable. Corrective actions below summarize reported patch intent; implementation details require review of the original diffs.
+
+| ID | Round | Severity | Defect and consequence | Corrective action | Verification status |
+|---|---|---|---|---|---|
+| BUG-001 | 1 | Critical | `redwood_1500/shear_average.py`: a 10% pointwise shear failure could still produce a three-density PASS. | Separate averaging diagnostics from strict acceptance. | Patched (reported); Round 4/5 pointwise replay passed without needing averaging; targeted negative-case rerun not supplied here. |
+| BUG-002 | 1 | Critical | `redwood_1500/compare.py`: duplicate/substituted samples escaped coverage validation. | Strengthen independent sample and component coverage checks. | Patched (reported); original independent operator check covered eight refinement patterns and 1,387 positions; post-patch mutation evidence not supplied. |
+| BUG-003 | 1 | Critical | `solve.py`, `shear_average.py`: checkpoint replacement left stale study/pair reports and images. | Invalidate dependent evidence and bind reports to current checkpoints. | Patched (reported); replacement regression not supplied. |
+| BUG-004 | 2 | Critical | Load mislabeling could associate results with an incorrect load case. | Validate load identity and provenance. | Patched (reported); Round 2 aggregate checks passed. |
+| BUG-005 | 2 | Critical | Incomplete or contradictory evidence could produce PASS. | Reject incomplete/inconsistent acceptance evidence. | Patched (reported); Round 2 aggregate checks passed. |
+| BUG-006 | 2 | Critical | Stress component verification was incomplete. | Require component verification in acceptance. | Patched (reported); Round 2 aggregate checks passed. |
+| BUG-007 | 2 | Critical | Invalid checkpoint dtypes could be accepted. | Validate checkpoint array dtypes. | Patched (reported); Round 2 aggregate checks passed. |
+| BUG-008 | 3 | Critical | Threshold precision could alter decisions near limits. | Harden threshold comparisons. | Patched (reported); five targeted tests passed for round. |
+| BUG-009 | 3 | Critical | Material dictionary ordering affected handling. | Make material interpretation independent of dictionary order. | Patched (reported); five targeted tests passed for round. |
+| BUG-010 | 3 | Critical | Failed reruns could delete existing evidence. | Preserve valid evidence on failed reruns. | Patched (reported); five targeted tests passed for round. |
+| BUG-011 | 4 | Critical | Rigid-body translation could change convergence decisions. | Enforce translation invariance in stress evaluation. | Patched (reported); eight targeted tests passed for round; full replay PASS. |
+| BUG-012 | 4 | Critical | Exact 160 psi material boundary could be incorrectly rejected. | High-precision material-boundary evaluation. | Patched (reported); eight targeted tests passed for round; full replay PASS. |
+| BUG-013 | 4 | Critical | Near-zero denominator handling could suppress infinite percentage changes. | Correct zero-denominator handling. | Patched (reported); eight targeted tests passed for round; full replay PASS. |
+| R5-A | 5 | Critical audit finding | Missing or misplaced eligible readings could evade evidence checks. | Packed eligibility masks and digest evidence. | Patch reported; digests present in both replay reports; independent full mask replay not confirmed. |
+| R5-B | 5 | Critical audit finding | Material proximity accumulation defect. | Correct accumulation of near-limit material evidence. | Patch reported; both material screens passed; targeted edge-case evidence not supplied. |
+| R5-C | 5 | Audit finding | Stale report regeneration needed strengthening. | Prepare regeneration of stale reports. | Patch reported; targeted stale-report test not supplied. |
+
+R5-A/B/C are local register labels, not asserted original bug numbers. Exact source paths for rounds 2–5 are not available in the recovered summaries.
+
+## Additional initial findings
+
+| Finding | Severity | Proposed correction | Status |
+|---|---|---|---|
+| Tagged Dirichlet conditions differ from effective tapered solver restraints (90 released Y restraints, 18 at Z=0; maximum released displacement 0.000738 in). | High | Export effective restraints and springs for visualization. | Unverified |
+| Root pytest collection collisions between variant test modules. | High | Provide a reliable unified test command. | Round 2 root tests reportedly passed; full variant collection not independently confirmed. |
+| Acceptance residual 100 times looser than advertised iteration target. | Medium | Align acceptance policy and documentation. | Unverified |
+| Broken README PowerShell commands. | Medium | Correct and test commands. | Unverified |
+
+## Patch provenance to reconcile locally
+
+Previously listed workspace files: `HermiteHex64_Glenn_critical.patch`, `HermiteHex64_Glenn_round2.patch`, `HermiteHex64_Glenn_round3.patch`, `HermiteHex64_Glenn_round4.patch`. Archives: `archive/pre_critical_patch_20261227.zip`, `archive/pre_round2_20261227.zip`, `archive/pre_round3_20261227.zip`, `archive/pre_round4_20261227.zip`, `archive/pre_output_routing_20261227.zip`. Round 5 activation reported preserving prior sources with `.round4` suffix. These references are historical; their current existence and hashes were not checked.

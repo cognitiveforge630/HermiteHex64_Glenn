@@ -1,7 +1,7 @@
 # Bug Reports, Patches, and Verification
 
 > [!WARNING]
-> This is a documentation index, **not** an assertion that all defects have been discovered or fixed. The repository's full source and historical local audit reports have not yet been published here. Issue status must be supported by reproducible test evidence before marking a defect verified or closed.
+> This is a documentation index, **not** an assertion that all defects have been discovered or fixed. See the [bug register](bugs_report/BUG_REGISTER.md), [Round 6 fixes](bugs_report/ROUND6.md), and [verification notes](bugs_report/VERIFICATION.md). Issue status must be supported by reproducible test evidence before marking a defect verified or closed.
 
 ## Issue tracking
 
@@ -14,7 +14,7 @@
 
 | Defect / audit reference | Affected version or commit | Status | Patch reference | Regression evidence |
 | --- | --- | --- | --- | --- |
-| Local critical-bug audit history | To be imported when source is published | **Not yet reconciled** | Not yet linked | Not yet linked |
+| Local critical-bug audit history | See issue history | **Not yet reconciled** | Not yet linked | Not yet linked |
 
 ## Reporting and closing defects
 

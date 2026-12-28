@@ -1,0 +1,708 @@
+diff --git a/compare.py b/compare.py
+--- a/compare.py
++++ b/compare.py
+@@ -61,12 +61,14 @@
+     return op.reshape(1536, -1).copy()
+ 
+ 
+-def local(m, v, ids):
++def local(m, v, ids, *, centered=True):
+     starts = [6 * np.searchsorted(a, x) for a, x in zip(m.axes, m.lo[ids].T)]
+     i, j, k = [a[:, None] + np.arange(8) for a in starts]
+-    return v[i[:, :, None, None], j[:, None, :, None], k[:, None, None, :]].reshape(
+-        len(ids), 1536
+-    )
++    # Advanced indexing yields a private copy. Preserve every physical slope.
++    jets = v[i[:, :, None, None], j[:, None, :, None], k[:, None, None, :]]
++    if centered:
++        jets[:, ::2, ::2, ::2, :] -= jets[:, 0, 0, 0, :].copy()[:, None, None, None, :]
++    return jets.reshape(len(ids), 1536)
+ 
+ 
+ def sample(m, v, ids, op):
+@@ -152,7 +154,8 @@
+             checks.verify_values(a, u, p[ix], left_ref, old)
+             checks.verify_values(b, v, ids[ix], right_ref, new)
+             checks.resolve_thresholds(
+-                old, new, lambda: local(a, u, p[ix]), lambda: local(b, v, ids[ix]),
++                old, new, lambda: local(a, u, p[ix], centered=False),
++                lambda: local(b, v, ids[ix], centered=False),
+                 h, k, d, POINTS, D)
+             eligible, pct = screen(old, new)
+             failed = pct > LIMIT
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -13,7 +13,7 @@
+ 
+ The first command only validates the three meshes and prints sizes. The root tests run all four subfolder suites in isolated Python processes as well as the baseline tests. They use synthetic fields and tagged mesh inputs. Keep the study subfolders together with study_checks.py and checkpoint_compatibility.json.
+ 
+-Each comparison checks the original stress operators against an independent Hermite basis built from Lagrange products. It checks every batch on both element sides and counts visits to each fine cell and coarse parent. The cross-check adds comparison time. Near 3 psi or 2%, comparisons re-evaluate the affected component at the original physical point. Exact affine nodal data use their stored constant gradients. Other fields use rational Hermite interpolation at the intended tenths and thirds, then convert stress back to float64. The recheck window only selects work. Both cutoffs remain strict and reported percentages are uncapped.
++Each comparison checks the original stress operators against an independent Hermite basis built from Lagrange products. It checks every batch on both element sides and counts visits to each fine cell and coarse parent. The cross-check adds comparison time. Near 3 psi or 2%, comparisons re-evaluate the affected component at the original physical point. Exact affine nodal data use their stored constant gradients. The two stress calculations remove a constant translation from value entries using opposite corners of private cell copies. They leave all derivative entries intact. The precision recheck reads the original field. On each value line, it uses the stored slope polynomial only when its integrated increments agree with all three displacement differences within the rounding bounds of their endpoints. Otherwise it evaluates the full degree-seven Hermite field at the intended tenths and thirds with rational arithmetic. Mixed derivative lines retain the full basis. A positive coarse reading up to 1e-8 psi going to an eligible fine value triggers re-evaluation, never a denominator cutoff. The recheck window only selects work. Both cutoffs remain strict and reported percentages are uncapped.
+ 
+ Comparison commands stage their evidence in the same output directory and validate it before replacing files. A failed computation leaves previous files untouched. A publication error triggers rollback. Avoid running simultaneous writers in one output directory. A sudden process termination during replacement may leave a .compare-*-rollback directory with prior evidence.
+ 
+diff --git a/study_checks.py b/study_checks.py
+--- a/study_checks.py
++++ b/study_checks.py
+@@ -2,6 +2,7 @@
+ 
+ from contextlib import contextmanager
+ from fractions import Fraction
++from math import ulp
+ from functools import lru_cache
+ from tempfile import TemporaryDirectory
+ import shutil
+@@ -160,6 +161,9 @@
+     starts = [6*np.searchsorted(axis, x) for axis, x in zip(mesh.axes, origins.T)]
+     i, j, k = (s[:, None] + np.arange(8) for s in starts)
+     local = field[i[:, :, None, None], j[:, None, :, None], k[:, None, None, :]]
++    # Use the opposite corner from the production gather. A constant field has
++    # zero derivatives. Only value entries carry a rigid translation.
++    local[:, ::2, ::2, ::2, :] -= local[:, -2, -2, -2, :].copy()[:, None, None, None, :]
+     return (local.reshape(len(ids), 1536) @ ref).reshape(len(ids), 1387, -1)
+ 
+ 
+@@ -316,39 +320,91 @@
+     return None
+ 
+ 
++# Integral of the four Lagrange slope functions from 0 to 1/3, 2/3, 1.
++# Each row has denominator 72. This is a consistency test on displacement
++# inputs, never a tolerance on a stress, a strength or a percentage.
++_INTEGRALS = ((9, 19, -5, 1), (8, 32, 8, 0), (9, 27, 27, 9))
++
++
++@lru_cache(maxsize=8192)
++def _line_derivative(data, t, width, values_only):
++    slopes = tuple(Fraction(x) for x in data[1::2])
++    origin = Fraction(data[0])
++    differences = [Fraction(x) - origin for x in data[::2]]
++    if not any(differences) and not any(slopes):
++        return Fraction(0)
++    # At a support the physical slope is already an independent DOF.
++    if (3*t).denominator == 1:
++        return slopes[int(3*t)]
++    if values_only and any(slopes):
++        for i, weights in enumerate(_INTEGRALS, 1):
++            predicted = width * sum(w*g for w,g in zip(weights, slopes)) / 72
++            bound = (Fraction(ulp(data[0])) + Fraction(ulp(data[2*i]))) / 2
++            if abs(predicted - differences[i]) > bound:
++                break
++        else:
++            # All three increments agree with the integrated slope polynomial.
++            # Its derivative is independent of the rounded displacement offset.
++            x = 3*t
++            return sum(g*w for g,w in zip(slopes, (
++                -(x-1)*(x-2)*(x-3)/6, x*(x-2)*(x-3)/2,
++                -x*(x-1)*(x-3)/2, x*(x-1)*(x-2)/6)))
++    # Retain the full seventh-degree Hermite field for general displacements
++    # and for every line involving a transverse derivative.
++    g = _exact_line(t, width)[1]
++    return sum(d*a + s*b for d,s,a,b in zip(differences, slopes, g[::2], g[1::2]))
++
++
++def precise_stress(jets, width, offset, size, point, D, affine):
++    """Recover all signed stresses at the original one-sided physical point."""
++    if affine is not None:
++        a = affine
++        return D @ np.array([a[0,0], a[1,1], a[2,2], a[0,1]+a[1,0],
++                             a[1,2]+a[2,1], a[0,2]+a[2,0]])
++    widths = [Fraction(float(x)) for x in width]
++    coords = [(Fraction(float(d)) + Fraction(float(k)) *
++               Fraction(float(t)).limit_denominator(10))/w
++              for w,d,k,t in zip(widths, offset, size, point)]
++    shapes = [_exact_line(t,w)[0] for t,w in zip(coords,widths)]
++
++    def derivative(axis, component):
++        field = np.moveaxis(jets[..., component], axis, 0)
++        first, second = [v for i,v in enumerate(shapes) if i != axis]
++        value = Fraction(0)
++        for j, a in enumerate(first):
++            if not a:
++                continue
++            for k, b in enumerate(second):
++                if b:
++                    line = tuple(field[:,j,k].tolist())
++                    value += a*b*_line_derivative(line, coords[axis], widths[axis],
++                                                   j % 2 == k % 2 == 0)
++        return value
++
++    strain = [derivative(i,i) for i in range(3)]
++    strain.extend(derivative(i,j)+derivative(j,i) for i,j in ((0,1),(1,2),(0,2)))
++    return np.array([float(sum(Fraction(float(w))*x for w,x in zip(row,strain) if w))
++                     for row in D])
++
++
+ def _precise_qoi(jets, width, offset, size, point, D, affine):
+-    if affine is not None:
+-        zz = D[2,:3] @ np.diag(affine)
+-        yz = D[4,4] * (affine[1,2] + affine[2,1])
+-    else:
+-        # Grid coordinates are tenths or thirds, not their binary approximations.
+-        lines = []
+-        for h, d, k, t in zip(width, offset, size, point):
+-            x = (Fraction(float(d)) + Fraction(float(k))*Fraction(float(t)).limit_denominator(10))
+-            w = Fraction(float(h))
+-            lines.append(_exact_line(x/w, w))
+-        def derivative(axis, component):
+-            result = Fraction(0)
+-            x, y, z = [line[int(i == axis)] for i, line in enumerate(lines)]
+-            for i, a in enumerate(x):
+-                if not a:
+-                    continue
+-                for j, b in enumerate(y):
+-                    if b:
+-                        result += a*b*sum(c*Fraction(float(jets[i,j,l,component]))
+-                                          for l,c in enumerate(z) if c)
+-            return result
+-        zz = float(sum(Fraction(float(D[2,i]))*derivative(i,i) for i in range(3)))
+-        yz = float(Fraction(float(D[4,4]))*(derivative(1,2)+derivative(2,1)))
++    stress = precise_stress(jets, width, offset, size, point, D, affine)
++    zz, yz = stress[2], stress[4]
+     return max(zz, 0.), max(-zz, 0.), abs(yz)
++
++
++def threshold_candidates(old, new):
++    peak = np.maximum(old, new)
++    guard = 1e-7 + 1e-9*peak
++    # Select tiny positive denominators for recomputation, never for clipping.
++    return ((abs(peak-3.) <= guard) |
++            ((peak >= 3.) & (abs(abs(new-old)-.02*old) <= 3*guard)) |
++            ((old > 0.) & (old <= 1e-8) & (new >= 3.)))
+ 
+ 
+ def resolve_thresholds(old, new, coarse, fine, h, k, d, points, D):
+     """Re-evaluate borderline points. The trigger never changes the acceptance limits."""
+-    peak = np.maximum(old, new)
+-    guard = 1e-7 + 1e-9*peak
+-    near = (abs(peak-3.) <= guard) | ((peak >= 3.) &
+-            (abs(abs(new-old)-.02*old) <= 3*guard))
++    near = threshold_candidates(old, new)
+     rows, samples = np.nonzero(near.any(axis=2))
+     if not len(rows):
+         return 0
+diff --git a/continuous/compare.py b/continuous/compare.py
+--- a/continuous/compare.py
++++ b/continuous/compare.py
+@@ -61,12 +61,14 @@
+     return op.reshape(1536, -1).copy()
+ 
+ 
+-def local(m, v, ids):
++def local(m, v, ids, *, centered=True):
+     starts = [6 * np.searchsorted(a, x) for a, x in zip(m.axes, m.lo[ids].T)]
+     i, j, k = [a[:, None] + np.arange(8) for a in starts]
+-    return v[i[:, :, None, None], j[:, None, :, None], k[:, None, None, :]].reshape(
+-        len(ids), 1536
+-    )
++    # Advanced indexing yields a private copy. Preserve every physical slope.
++    jets = v[i[:, :, None, None], j[:, None, :, None], k[:, None, None, :]]
++    if centered:
++        jets[:, ::2, ::2, ::2, :] -= jets[:, 0, 0, 0, :].copy()[:, None, None, None, :]
++    return jets.reshape(len(ids), 1536)
+ 
+ 
+ def sample(m, v, ids, op):
+@@ -152,7 +154,8 @@
+             checks.verify_values(a, u, p[ix], left_ref, old)
+             checks.verify_values(b, v, ids[ix], right_ref, new)
+             checks.resolve_thresholds(
+-                old, new, lambda: local(a, u, p[ix]), lambda: local(b, v, ids[ix]),
++                old, new, lambda: local(a, u, p[ix], centered=False),
++                lambda: local(b, v, ids[ix], centered=False),
+                 h, k, d, POINTS, D)
+             eligible, pct = screen(old, new)
+             failed = pct > LIMIT
+diff --git a/spring_z0/compare.py b/spring_z0/compare.py
+--- a/spring_z0/compare.py
++++ b/spring_z0/compare.py
+@@ -61,12 +61,14 @@
+     return op.reshape(1536, -1).copy()
+ 
+ 
+-def local(m, v, ids):
++def local(m, v, ids, *, centered=True):
+     starts = [6 * np.searchsorted(a, x) for a, x in zip(m.axes, m.lo[ids].T)]
+     i, j, k = [a[:, None] + np.arange(8) for a in starts]
+-    return v[i[:, :, None, None], j[:, None, :, None], k[:, None, None, :]].reshape(
+-        len(ids), 1536
+-    )
++    # Advanced indexing yields a private copy. Preserve every physical slope.
++    jets = v[i[:, :, None, None], j[:, None, :, None], k[:, None, None, :]]
++    if centered:
++        jets[:, ::2, ::2, ::2, :] -= jets[:, 0, 0, 0, :].copy()[:, None, None, None, :]
++    return jets.reshape(len(ids), 1536)
+ 
+ 
+ def sample(m, v, ids, op):
+@@ -152,7 +154,8 @@
+             checks.verify_values(a, u, p[ix], left_ref, old)
+             checks.verify_values(b, v, ids[ix], right_ref, new)
+             checks.resolve_thresholds(
+-                old, new, lambda: local(a, u, p[ix]), lambda: local(b, v, ids[ix]),
++                old, new, lambda: local(a, u, p[ix], centered=False),
++                lambda: local(b, v, ids[ix], centered=False),
+                 h, k, d, POINTS, D)
+             eligible, pct = screen(old, new)
+             failed = pct > LIMIT
+diff --git a/tapered/compare.py b/tapered/compare.py
+--- a/tapered/compare.py
++++ b/tapered/compare.py
+@@ -62,12 +62,14 @@
+     return op.reshape(1536, -1).copy()
+ 
+ 
+-def local(m, v, ids):
++def local(m, v, ids, *, centered=True):
+     starts = [6 * np.searchsorted(a, x) for a, x in zip(m.axes, m.lo[ids].T)]
+     i, j, k = [a[:, None] + np.arange(8) for a in starts]
+-    return v[i[:, :, None, None], j[:, None, :, None], k[:, None, None, :]].reshape(
+-        len(ids), 1536
+-    )
++    # Advanced indexing yields a private copy. Preserve every physical slope.
++    jets = v[i[:, :, None, None], j[:, None, :, None], k[:, None, None, :]]
++    if centered:
++        jets[:, ::2, ::2, ::2, :] -= jets[:, 0, 0, 0, :].copy()[:, None, None, None, :]
++    return jets.reshape(len(ids), 1536)
+ 
+ 
+ def sample(m, v, ids, op):
+@@ -153,7 +155,8 @@
+             checks.verify_values(a, u, p[ix], left_ref, old)
+             checks.verify_values(b, v, ids[ix], right_ref, new)
+             checks.resolve_thresholds(
+-                old, new, lambda: local(a, u, p[ix]), lambda: local(b, v, ids[ix]),
++                old, new, lambda: local(a, u, p[ix], centered=False),
++                lambda: local(b, v, ids[ix], centered=False),
+                 h, k, d, POINTS, D)
+             eligible, pct = screen(old, new)
+             failed = pct > LIMIT
+diff --git a/redwood_1500/audit_round3.py b/redwood_1500/audit_round3.py
+--- a/redwood_1500/audit_round3.py
++++ b/redwood_1500/audit_round3.py
+@@ -22,8 +22,8 @@
+                   raw_failure_disagreements=0, precision_rechecks=0,
+                   eligibility_changes=0, failure_changes=0, capped_failures=0)
+ 
+-    def collect(mesh, field, ids, op, peaks, reference):
+-        result = evaluate(mesh, field, ids, op, peaks, reference)
++    def collect(mesh, field, ids, op, peaks, reference, geometry=None):
++        result = evaluate(mesh, field, ids, op, peaks, reference, geometry)
+         refs.append(c.components(reference[..., [2, 4]]))
+         return result
+ 
+diff --git a/redwood_1500/audit_round4.py b/redwood_1500/audit_round4.py
+--- a/redwood_1500/audit_round4.py
++++ b/redwood_1500/audit_round4.py
+@@ -1,112 +1,114 @@
+-"""Round 4 local stress audit. Default is synthetic. --full uses isolated saved fields."""
+-import argparse
+-from types import SimpleNamespace
+-import numpy as np
+-
+-SHIFT_IN = 0.001
+-
+-
+-def shifted(gather):
+-    def copy():
+-        jets = gather().copy().reshape(-1, 8, 8, 8, 3)
+-        jets[:, ::2, ::2, ::2, 1] += SHIFT_IN
+-        return jets
+-    return copy
+-
+-
+-def watch(c):
+-    """Keep the original study decisions. Probe only candidate points on copies."""
+-    evaluate, resolve = c.evaluate, c.checks.resolve_thresholds
+-    stats = dict(samples_per_component=0, rechecked_locations=0,
+-                 shifted_eligibility_changes=0, shifted_failure_changes=0,
+-                 tiny_positive_coarse_to_eligible=0, exact_zero_to_eligible=0,
+-                 material_peaks_near_limit=0)
+-    refs = []
+-
+-    def collect(mesh, field, ids, op, peaks, reference):
+-        values = evaluate(mesh, field, ids, op, peaks, reference)
+-        refs.append(peaks)
+-        return values
+-
+-    def observe(a, b, coarse, fine, h, k, d, points, D):
+-        if len(refs) != 2:
+-            raise ValueError("Expected two sets of material peaks")
+-        stats["material_peaks_near_limit"] = sum(
+-            abs(row[name] - limit) <= 1e-7 + 1e-9 * limit
+-            for row in refs for name, limit in c.REFERENCES.items())
+-        refs.clear()
+-        stats["samples_per_component"] += a.shape[0] * a.shape[1]
+-        # Save only the readings selected by the current precision trigger.
+-        peak = np.maximum(a, b)
+-        window = 1e-7 + 1e-9 * peak
+-        near = (abs(peak-3.) <= window) | ((peak >= 3.) &
+-                (abs(abs(b-a)-.02*a) <= 3*window))
+-        rows, cols = np.nonzero(near.any(axis=2))
+-        if len(rows):
+-            x, y = a.copy(), b.copy()
+-        checked = resolve(a, b, coarse, fine, h, k, d, points, D)
+-        if checked != len(rows):
+-            raise ValueError("Precision trigger changed. Update the audit.")
+-        stats["rechecked_locations"] += checked
+-        if checked:
+-            resolve(x, y, shifted(coarse), shifted(fine), h, k, d, points, D)
+-            e, p = c.screen(a[rows, cols], b[rows, cols])
+-            f, q = c.screen(x[rows, cols], y[rows, cols])
+-            stats["shifted_eligibility_changes"] += int(np.count_nonzero(e != f))
+-            stats["shifted_failure_changes"] += int(np.count_nonzero((p > 2) != (q > 2)))
+-        stats["tiny_positive_coarse_to_eligible"] += int(
+-            np.count_nonzero((a > 0) & (a <= 1e-8) & (b >= 3)))
+-        stats["exact_zero_to_eligible"] += int(np.count_nonzero((a == 0) & (b >= 3)))
+-        return checked
+-
+-    c.evaluate = collect
+-    c.checks.resolve_thresholds = observe
+-    return stats
+-
+-
+-def quick():
+-    import compare as c
+-    h = np.array([.25, .125, .25])
+-    m = SimpleNamespace(axes=[np.array([0.,w]) for w in h], lo=np.zeros((1,3)),
+-                        cells=np.arange(8)[None,:], xyz=c.CORNERS*h)
+-    op = c.operator(c.POINTS, h, full=True)
+-    ref = c.checks.reference(c.POINTS, op, h, np.zeros(3), h, c.D, True)
+-    z = np.arange(4)/3*h[2]
+-    G = c.D[4,4]
+-    stats = watch(c)
+-
+-    def field(target, shift):
+-        jets = np.zeros((8,8,8,3))
+-        if target == "peak":
+-            jets[::2,::2,::2,1] = (3*z-(z-.125)**3)/G+shift
+-            jets[::2,::2,1::2,1] = (3-3*(z-.125)**2)/G
+-        else:
+-            jets[::2,::2,::2,1] = z*(target/G)+shift
+-            jets[::2,::2,1::2,1] = target/G
+-        other = c.checks.reference_stress(m, jets, [0], ref)
+-        peaks = {}
+-        values = c.evaluate(m, jets, [0], op, peaks, other)
+-        c.checks.verify_values(m, jets, [0], other, values)
+-        return jets, values, peaks
+-
+-    for target, shift in (("peak",0.), ("peak",SHIFT_IN), (10.,SHIFT_IN), (160.,0.)):
+-        v, a, _ = field(0., shift)
+-        w, b, peaks = field(target, shift)
+-        c.checks.resolve_thresholds(a,b,lambda:v,lambda:w,h,h,np.zeros(3),c.POINTS,c.D)
+-        mask, pct = c.screen(a,b)
+-        print(target, "shift", shift, "eligible", int(mask[...,2].sum()),
+-              "failed", int((pct[...,2]>2).sum()), "infinite", int(np.isinf(pct[...,2]).sum()),
+-              "material shear", peaks["shear_parallel"])
+-    print("Synthetic diagnostics", stats)
+-
+-
+-if __name__ == "__main__":
+-    parser = argparse.ArgumentParser(description=__doc__)
+-    parser.add_argument("--full", action="store_true")
+-    if parser.parse_args().full:
+-        import audit_round3 as runner
+-        # Reuse the existing isolated checkpoint-copy and preflight workflow.
+-        runner.watch = watch
+-        runner.run()
+-    else:
++"""Round 4 local stress audit. Default is synthetic. --full uses isolated saved fields."""
++import argparse
++from types import SimpleNamespace
++import numpy as np
++
++SHIFT_IN = 0.001
++
++
++def shifted(gather):
++    def copy():
++        jets = gather().copy().reshape(-1, 8, 8, 8, 3)
++        jets[:, ::2, ::2, ::2, 1] += SHIFT_IN
++        return jets
++    return copy
++
++
++def watch(c):
++    """Keep the original study decisions. Probe only candidate points on copies."""
++    evaluate, resolve = c.evaluate, c.checks.resolve_thresholds
++    stats = dict(samples_per_component=0, rechecked_locations=0,
++                 shifted_eligibility_changes=0, shifted_failure_changes=0,
++                 tiny_positive_coarse_to_eligible=0, exact_zero_to_eligible=0,
++                 material_peaks_near_limit=0)
++    refs = []
++
++    def collect(mesh, field, ids, op, peaks, reference, geometry=None):
++        values = evaluate(mesh, field, ids, op, peaks, reference, geometry)
++        refs.append(peaks)
++        return values
++
++    def observe(a, b, coarse, fine, h, k, d, points, D):
++        if len(refs) != 2:
++            raise ValueError("Expected two sets of material peaks")
++        stats["material_peaks_near_limit"] = sum(
++            abs(row[name] - limit) <= 1e-7 + 1e-9 * limit
++            for row in refs for name, limit in c.REFERENCES.items())
++        refs.clear()
++        stats["samples_per_component"] += a.shape[0] * a.shape[1]
++        # Save only the readings selected by the current precision trigger.
++        near = c.checks.threshold_candidates(a, b)
++        rows, cols = np.nonzero(near.any(axis=2))
++        if len(rows):
++            x, y = a.copy(), b.copy()
++        checked = resolve(a, b, coarse, fine, h, k, d, points, D)
++        if checked != len(rows):
++            raise ValueError("Precision trigger changed. Update the audit.")
++        stats["rechecked_locations"] += checked
++        if checked:
++            resolve(x, y, shifted(coarse), shifted(fine), h, k, d, points, D)
++            e, p = c.screen(a[rows, cols], b[rows, cols])
++            f, q = c.screen(x[rows, cols], y[rows, cols])
++            stats["shifted_eligibility_changes"] += int(np.count_nonzero(e != f))
++            stats["shifted_failure_changes"] += int(np.count_nonzero((p > 2) != (q > 2)))
++        stats["tiny_positive_coarse_to_eligible"] += int(
++            np.count_nonzero((a > 0) & (a <= 1e-8) & (b >= 3)))
++        stats["exact_zero_to_eligible"] += int(np.count_nonzero((a == 0) & (b >= 3)))
++        return checked
++
++    c.evaluate = collect
++    c.checks.resolve_thresholds = observe
++    return stats
++
++
++def quick():
++    import compare as c
++    h = np.array([.25, .125, .25])
++    m = SimpleNamespace(axes=[np.array([0.,w]) for w in h], lo=np.zeros((1,3)),
++                        cells=np.arange(8)[None,:], xyz=c.CORNERS*h)
++    op = c.operator(c.POINTS, h, full=True)
++    ref = c.checks.reference(c.POINTS, op, h, np.zeros(3), h, c.D, True)
++    z = np.arange(4)/3*h[2]
++    G = c.D[4,4]
++    stats = watch(c)
++
++    def field(target, shift):
++        jets = np.zeros((8,8,8,3))
++        if target == "peak":
++            jets[::2,::2,::2,1] = (3*z-(z-.125)**3)/G+shift
++            jets[::2,::2,1::2,1] = (3-3*(z-.125)**2)/G
++        else:
++            jets[::2,::2,::2,1] = z*(target/G)+shift
++            jets[::2,::2,1::2,1] = target/G
++        other = c.checks.reference_stress(m, jets, [0], ref)
++        peaks = {}
++        values = c.evaluate(m, jets, [0], op, peaks, other)
++        c.checks.verify_values(m, jets, [0], other, values)
++        return jets, values, peaks
++
++    results = []
++    for target, shift in (("peak",0.), ("peak",SHIFT_IN), (10.,SHIFT_IN), (160.,0.),
++                          (160.00000001, 0.), (159.99999999, 0.)):
++        v, a, _ = field(0., shift)
++        w, b, peaks = field(target, shift)
++        c.checks.resolve_thresholds(a,b,lambda:v,lambda:w,h,h,np.zeros(3),c.POINTS,c.D)
++        mask, pct = c.screen(a,b)
++        results.append((int(mask[...,2].sum()), int((pct[...,2]>2).sum()),
++                        int(np.isinf(pct[...,2]).sum()), peaks["shear_parallel"]))
++        print(target, "shift", shift, "eligible", int(mask[...,2].sum()),
++              "failed", int((pct[...,2]>2).sum()), "infinite", int(np.isinf(pct[...,2]).sum()),
++              "material shear", peaks["shear_parallel"])
++    print("Synthetic diagnostics", stats)
++    return results, stats
++
++
++if __name__ == "__main__":
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--full", action="store_true")
++    if parser.parse_args().full:
++        import audit_round3 as runner
++        # Reuse the existing isolated checkpoint-copy and preflight workflow.
++        runner.watch = watch
++        runner.run()
++    else:
+         quick()
+diff --git a/redwood_1500/compare.py b/redwood_1500/compare.py
+--- a/redwood_1500/compare.py
++++ b/redwood_1500/compare.py
+@@ -72,12 +72,14 @@
+     return op.reshape(1536, -1).copy()
+ 
+ 
+-def local(m, v, ids):
++def local(m, v, ids, *, centered=True):
+     starts = [6 * np.searchsorted(a, x) for a, x in zip(m.axes, m.lo[ids].T)]
+     i, j, k = [a[:, None] + np.arange(8) for a in starts]
+-    return v[i[:, :, None, None], j[:, None, :, None], k[:, None, None, :]].reshape(
+-        len(ids), 1536
+-    )
++    # Advanced indexing yields a private copy. Preserve every physical slope.
++    jets = v[i[:, :, None, None], j[:, None, :, None], k[:, None, None, :]]
++    if centered:
++        jets[:, ::2, ::2, ::2, :] -= jets[:, 0, 0, 0, :].copy()[:, None, None, None, :]
++    return jets.reshape(len(ids), 1536)
+ 
+ 
+ def sample(m, v, ids, op):
+@@ -121,22 +123,53 @@
+ )
+ 
+ 
+-def evaluate(mesh, field, ids, op, peaks, reference):
++def material_values(stress):
++    xx, yy, zz, xy, yz, xz = np.moveaxis(stress, -1, 0)
++    # Resolve transverse principal compression, including in-plane shear.
++    radius = np.hypot((xx - yy) / 2, xy)
++    center = (xx + yy) / 2
++    return dict(tension_zz=zz, compression_zz=-zz,
++                      shear_parallel=np.hypot(yz, xz),
++                      compression_transverse=radius-center,
++                      tension_transverse_unrated=radius+center)
++
++
++def evaluate(mesh, field, ids, op, peaks, reference, geometry=None):
+     stress = (local(mesh, field, ids) @ op).reshape(len(ids), len(POINTS), 6)
+     require(np.isfinite(stress).all(), "Invalid material stress")
+     require(reference.shape == stress.shape and
+             np.allclose(stress, reference, atol=1e-7, rtol=1e-9),
+             "Stress mismatch in material components")
+-    xx, yy, zz, xy, yz, xz = np.moveaxis(stress, -1, 0)
+-    # Resolve transverse principal compression, including in-plane shear.
+-    radius = np.hypot((xx - yy) / 2, xy)
+-    center = (xx + yy) / 2
+-    magnitudes = dict(tension_zz=zz, compression_zz=-zz,
+-                      shear_parallel=np.hypot(yz, xz),
+-                      compression_transverse=radius-center,
+-                      tension_transverse_unrated=radius+center)
++    magnitudes = material_values(stress)
+     require(magnitudes.keys() == set(REFERENCES) | {"tension_transverse_unrated"},
+             "Unrecognized material screen")
++    # Re-evaluate all near-limit samples, including ties and both cell sides.
++    # Use the same mapped points as the operator, including child offsets.
++    near = np.zeros(stress.shape[:2], bool)
++    for key, limit in REFERENCES.items():
++        near |= abs(magnitudes[key] - limit) <= 1e-7 + 1e-9*limit
++    if near.any():
++        jets = local(mesh, field, ids, centered=False).reshape(-1,8,8,8,3)
++        for row in np.flatnonzero(near.any(axis=1)):
++            if geometry is None:
++                origin = mesh.lo[ids[row]]
++                width = np.array([axis[np.searchsorted(axis,x)+1]-x
++                                  for axis,x in zip(mesh.axes,origin)])
++                offset, size = np.zeros(3), width
++            else:
++                width, offset, size = geometry
++            affine = checks._affine_gradient(jets[row], width)
++            indices = np.flatnonzero(near[row])
++            if affine is not None:
++                stress[row, indices] = checks.precise_stress(
++                    jets[row], width, offset, size, POINTS[indices[0]], D, affine)
++            else:
++                for index in indices:
++                    stress[row,index] = checks.precise_stress(
++                        jets[row], width, offset, size, POINTS[index], D, None)
++        require(np.isfinite(stress).all() and np.allclose(stress, reference,
++                atol=1e-7, rtol=1e-9), "Inconsistent material precision recheck")
++        magnitudes = material_values(stress)
+     for key, values in magnitudes.items():
+         peaks[key] = max(peaks.get(key, 0.0), float(values.max()))
+     return components(stress[:, :, [2, 4]])
+@@ -190,15 +223,16 @@
+             ix = selected[start : start + 256]
+             old_ref = checks.reference_stress(a, u, p[ix], left_ref)
+             new_ref = checks.reference_stress(b, v, ids[ix], right_ref)
+-            old = evaluate(a, u, p[ix], left, peaks[0], old_ref)
+-            new = evaluate(b, v, ids[ix], right, peaks[1], new_ref)
++            old = evaluate(a, u, p[ix], left, peaks[0], old_ref, (h, d, k))
++            new = evaluate(b, v, ids[ix], right, peaks[1], new_ref, (k, np.zeros(3), k))
+             require(
+                 old.shape == (len(ix), len(POINTS), 3), "Missing point or component"
+             )
+             checks.verify_values(a, u, p[ix], old_ref, old)
+             checks.verify_values(b, v, ids[ix], new_ref, new)
+             checks.resolve_thresholds(
+-                old, new, lambda: local(a, u, p[ix]), lambda: local(b, v, ids[ix]),
++                old, new, lambda: local(a, u, p[ix], centered=False),
++                lambda: local(b, v, ids[ix], centered=False),
+                 h, k, d, POINTS, D)
+             eligible, pct = screen(old, new)
+             failed = pct > LIMIT
+diff --git a/redwood_1500/README.md b/redwood_1500/README.md
+--- a/redwood_1500/README.md
++++ b/redwood_1500/README.md
+@@ -32,3 +32,14 @@
+ The command runs the root tests and planning preflight, copies the three verified refined checkpoints to an isolated audit folder and recomputes both pairs without launching a solve. Allow about 7 GiB of free disk space. The final line identifies summary.txt. A preflight failure has details in preflight.log. The observer reports raw disagreements before the precision recheck and counts changes in eligibility and failure decisions after rechecking. Raw disagreements alone do not indicate a final failure.
+ 
+ The comparison resolves readings near either cutoff without widening the limits. Tensile ZZ, compressive ZZ, resultant longitudinal shear and transverse principal compression are matched by name. Publication of each pair waits for successful calculations and validation. On the D3 command, validation of the combined study precedes publication. A complete numerical FAIL is published. A standalone revalidation that finds inconsistent evidence archives an existing study.json as study.invalid-<id>.json.
++
++## Round 4 verification
++
++From the workspace root run the small synthetic cases or the full isolated check.
++
++    python .\redwood_1500\audit_round4.py
++    python -u .\redwood_1500\audit_round4.py --full
++
++The full command reuses the Round 3 runner and its round3-* folder naming. It runs the regression suite and mesh preflight, copies D1 through D3, checks both pairs, and prints the path to summary.txt. It never starts CG. Allow approximately 7 GiB of spare disk space. The translation probe adds 0.001 inch to Y displacements on temporary copies at precision candidates only. Any changed eligibility or failure decision warrants investigation. A tiny positive denominator can be genuine and is reported separately from exact zero.
++
++The material screen rechecks samples near any of the four strength references on both sides before selecting peaks. It uses the original element and physical sample coordinates. The recheck window selects work only. The numerical limits do not change. Stored float64 inputs cannot recover displacement differences already lost to rounding.
+diff --git a/redwood_1500/test_hex64.py b/redwood_1500/test_hex64.py
+--- a/redwood_1500/test_hex64.py
++++ b/redwood_1500/test_hex64.py
+@@ -442,3 +442,58 @@
+         with c.checks.publication(tmp_path, [2]) as out:
+             (out / "D1_D2.csv").write_text("new")
+     verify()
++
++
++def test_round4_translation_and_material_limit(monkeypatch):
++    import audit_round4 as audit
++    import compare as c
++
++    monkeypatch.setattr(c, "evaluate", c.evaluate)
++    monkeypatch.setattr(c.checks, "resolve_thresholds", c.checks.resolve_thresholds)
++    results, stats = audit.quick()
++    assert results[0][:3] == results[1][:3] == (121, 121, 121)
++    assert results[2][:3] == (1387, 1387, 1387)
++    assert stats["shifted_eligibility_changes"] == 0
++    assert stats["shifted_failure_changes"] == 0
++    assert results[3][3] == c.REFERENCES["shear_parallel"]
++    assert results[4][3] > 160 and results[5][3] < 160
++
++
++def test_round4_tiny_nonzero_denominator():
++    import compare as c
++
++    h = np.array([.25,.125,.25])
++    old = np.zeros((1,1,3))
++    new = old.copy()
++    old[0,0,2], new[0,0,2] = 1e-12, 10.
++    def jets(psi):
++        v = np.zeros((8,8,8,3))
++        v[::2,::2,::2,1] = np.arange(4)/3*h[2]*(psi/D[4,4])
++        v[::2,::2,1::2,1] = psi/D[4,4]
++        return v
++    c.checks.resolve_thresholds(old,new,lambda:jets(1e-12),lambda:jets(10.),
++                                h,h,np.zeros(3),POINTS[:1],D)
++    _, pct = c.screen(old,new)
++    assert 0 < old[0,0,2] < 2e-12
++    assert np.isfinite(pct[0,0,2]) and pct[0,0,2] > 1e14
++
++
++def test_round4_seventh_degree_and_mixed_terms():
++    import compare as c
++    from types import SimpleNamespace
++
++    # Unstructured random jets exercise the full degree-seven fallback and
++    # all mixed entries. Check a mapped interior point and extra support.
++    rng = np.random.default_rng(73)
++    v = rng.normal(size=(8,8,8,3)) * 1e-5
++    h = np.array([.25,.125,.25])
++    k = h/2
++    d = np.array([k[0],0.,k[2]])
++    m = SimpleNamespace(axes=[np.array([0.,w]) for w in h],lo=np.zeros((1,3)))
++    points = POINTS[[432, 1377]]
++    op = operator((d+points*k)/h,h,full=True)
++    original = v.copy()
++    actual = (c.local(m,v,[0]) @ op).reshape(-1,6)
++    exact = np.array([c.checks.precise_stress(v,h,d,k,t,D,None) for t in points])
++    np.testing.assert_allclose(actual,exact,rtol=1e-10,atol=1e-9)
++    np.testing.assert_array_equal(v,original)
