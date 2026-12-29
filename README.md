@@ -1,254 +1,220 @@
 # HermiteHex64_Glenn
 
-> [!WARNING]
-> **Machine-generated code — under construction and undergoing critical bug audits.**
->
-> This code is machine-generated and remains under active development. It is currently being swept for critical bugs, numerical inconsistencies, and regression defects. Previously discovered issues and patches are tracked in the [root bug-report index](BUG_REPORTS.md). Do not rely on these programs for production structural engineering or safety-critical decisions without independent verification.
+**Redwood cantilever · 1,500 lbf · D1-YZ / D2 / D3**  
+[Stress maps](#stress-maps) · [Convergence](#convergence) · [Reproduce the study](#reproduce-the-study) · [Verification](#verification)
 
-See [Bug Reports, Patches, and Verification](BUG_REPORTS.md) for the status ledger and links to GitHub issues.
+How much does a finer mesh change the stress near a tapered support? The two shear components give different answers. Vertical shear dominates the span. Lateral shear is smaller and changes most near the support. **The three-density study still fails the project's 2% pointwise screen.** One-ring volume averages meet 2% for vertical and resultant shear. XZ remains unresolved.
 
-## Related HermiteStructural Repositories
-
-These three repositories form part of the HermiteStructural finite element research and development project.
-
-| Repository | Description |
+| Vertical shear · D3 | Lateral shear · D3 |
 |---|---|
-| [HermiteStructural](https://github.com/cognitiveforge630/HermiteStructural) | Core finite element architecture, Hermite and Lagrange element formulations, derivative recovery, and structural analysis research. |
-| [HermiteHex64_Glenn](https://github.com/cognitiveforge630/HermiteHex64_Glenn) | Full tensor-product Hermite Hex64 formulation with 24 DOFs per unconstrained nodal support, matrix-free solving, and NASA Glenn-inspired mesh convergence studies. |
-| [FEMPyVistaUnstructuredGrid](https://github.com/cognitiveforge630/FEMPyVistaUnstructuredGrid) | Hexahedral mesh generation, refinement, FEM winding-order verification, boundary-condition tagging, and PyVista visualization. |
+| ![D3 absolute YZ shear along the span](docs/images/d1yz/D3_shear_yz_psi.png) | ![D3 absolute XZ shear concentrated at the root](docs/images/d1yz/D3_shear_xz_psi.png) |
 
-**Redwood cantilever — three-density convergence study | 2026-12-27 | RC1 (provisional)**
+> [!WARNING]
+> Experimental, machine-generated research code under active review. The project uses a NASA Glenn-inspired mesh comparison criterion. There is no NASA certification or independent structural design validation. Do not use these results for safety-critical decisions.
 
-This research build is under construction. The reported study passes the project's NASA Glenn-inspired 2% convergence screen at every eligible sampled beam location across three mesh densities. This is not NASA certification, a continuous-domain error bound, or a certified structural design. Further independent formulation and bug audits remain appropriate.
+## What changed
 
-## Contents
+This experimental branch includes patches for multiple critical defects involving stress sample coverage, load identification, stale checkpoint evidence and incorrect pass decisions. See the [bug register](bugs_report/BUG_REGISTER.md) and [verification notes](bugs_report/VERIFICATION.md) for scope and remaining checks. BUG-014 remains **currently take no action**. The tapered support is unchanged. The earlier RC1 pass and its uniform D1 mesh belong to an earlier study.
 
-[Setup](#setup) · [Mesh generation](#mesh-generation) · [Boundary conditions](#boundary-conditions) · [Formulation and solve](#formulation-and-solve) · [Convergence](#convergence) · [Stress views](#stress-views) · [QoI views](#qoi-views) · [Verification](#verification)
+## Stress maps
 
-## Setup
+Each cell is colored by its largest sampled value among 1,387 one-sided locations, including all 64 supports. The wireframe stub is excluded. Each image has its own color scale. Open an image for the full-size legend.
 
-Keep the companion `FEMPyVistaUnstructuredGrid` and this workspace side by side. Example Windows PowerShell installation location (no personal username required):
-
-```powershell
-$root = Join-Path $HOME "repos/2026_12_22_1_PyHermiteStructural"
-Set-Location (Join-Path $root "FEMPyVistaUnstructuredGrid")
-python -m pip install -r requirements.txt
-$env:FEM_MICROMESH_ROOT = Join-Path $root "FEMPyVistaUnstructuredGrid_Outputs"
-$env:FEM_HEX64_OUTPUT_ROOT = Join-Path $root "HermiteHex64_Glenn_Outputs"
-New-Item -ItemType Directory -Force -Path $env:FEM_MICROMESH_ROOT,$env:FEM_HEX64_OUTPUT_ROOT
-```
-
-See the companion toolkit README in the sibling workspace. [Open the mesh toolkit on GitHub](https://github.com/cognitiveforge630/FEMPyVistaUnstructuredGrid). Generated meshes and numerical checkpoints remain outside both source trees.
-
-## Checking a separate clone
-
-Run `python preflight.py` from the clone. It checks for all three refined, boundary-tagged VTK files before running the complete test suite and both solver plans. It never starts a production solve. The root suite runs the Redwood tests in a subprocess, including `test_repairs.py` and `test_coverage.py`.
-
-The helper uses `--mesh-root` first, then `FEM_MICROMESH_ROOT`. With neither set it looks for a single complete `FEMPyVistaUnstructuredGrid_Outputs` directory beside the clone or one folder deeper. It refuses ambiguous sets. To keep the selected path in a PowerShell session for later commands, use
-
-```powershell
-$mesh = python preflight.py --locate-only
-if ($LASTEXITCODE -ne 0) { throw "Select the mesh directory first." }
-$env:FEM_MICROMESH_ROOT = $mesh
-python preflight.py
-```
-
-For a different location use `python preflight.py --mesh-root "C:\absolute\path\to\meshes"`. A new clone does not include generated VTK files.
-
-## Mesh generation
-
-The beam occupies X=0–4, Y=0–8, Z=0–12 inches; the stub extends to Z=−3 inches. The production meshes are Cartesian, with 2:1 maximum cell aspect ratio. From the mesh toolkit root, generate the following meshes in a fresh output directory (do not overwrite existing checkpoint-associated meshes).
-
-```powershell
-foreach ($d in 1..3) {
-    $f = [int][math]::Pow(2,$d-1)
-    python -m tools.micromesh_gen --dimensions 4 8 12 --divisions (8*$f) (32*$f) (48*$f) --stub-length 3 --stub-divisions (8*$f) (32*$f) (12*$f) --output "micromesh_density${d}_yz_refined.vtk"
-    if ($LASTEXITCODE -ne 0) { throw "Mesh generation failed" }
-    python -m tools.micromesh_dirichlet "micromesh_density${d}_yz_refined.vtk" --release-depth 1 --output "micromesh_density${d}_yz_refined_bc.vtk"
-    if ($LASTEXITCODE -ne 0) { throw "Boundary tagging failed" }
-    python -m tools.view_fem_winding "micromesh_density${d}_yz_refined_bc.vtk" --audit-only
-    if ($LASTEXITCODE -ne 0) { throw "Winding audit failed" }
-}
-```
-
-These direct-generation parameters match the inspected production geometry. Exact ordering/fingerprint equivalence with historical meshes has not been demonstrated; freshly generated meshes may require fresh solves.
-
-| Density | Beam divisions | Stub divisions | Beam cells | Total cells | Geometric nodes |
-|---|---|---|---:|---:|---:|
-| D1 | 8 × 32 × 48 | 8 × 32 × 12 | 12,288 | 15,360 | 18,117 |
-| D2 | 16 × 64 × 96 | 16 × 64 × 24 | 98,304 | 122,880 | 133,705 |
-| D3 | 32 × 128 × 192 | 32 × 128 × 48 | 786,432 | 983,040 | 1,025,937 |
-
-### Density 1
-
-![D1 production mesh](docs/images/02_density1_mesh.png)
-
-### Density 2
-
-![D2 production mesh](docs/images/03_density2_mesh.png)
-
-### Density 3
-
-![D3 production mesh](docs/images/04_density3_mesh.png)
-
-Inspect each mesh with `python -m tools.view_micromesh micromesh_density1_yz_refined_bc.vtk` (replace density as needed). Inspect element winding with:
-
-```powershell
-python -m tools.view_fem_winding micromesh_density1_yz_refined_bc.vtk --cell 42
-```
-
-![Selected Hex8 element winding PASS](docs/images/08_fem_winding.png)
-
-Mesh screenshot density labels follow the prior archive assignment and should be checked against the original viewer commands.
-
-## Boundary conditions
-
-The geometric VTK tags fix all six conventional nodal flags below Z=−1. In the final inch of the stub, only Uy on the two outer Y faces is tagged fixed; the other flags are free. The beam is unrestrained by these tags.
-
-| Geometric node classification | D1 | D2 | D3 |
+| Sampled peak, psi | D1-YZ | D2 | D3 |
 |---|---:|---:|---:|
-| All six fixed | 2,376 | 17,680 | 136,224 |
-| Uy only | 90 | 306 | 1,122 |
-| Free | 15,651 | 115,719 | 888,591 |
+| von Mises | 538.6 | 541.2 | 542.6 |
+| ZZ compression magnitude | 539.2 | 541.9 | 543.2 |
+| ZZ tension | 539.2 | 541.9 | 543.2 |
+| Absolute YZ shear | 70.3 | 70.3 | 70.3 |
+| Absolute XZ shear | 4.3 | 4.5 | 4.7 |
 
-```powershell
-foreach ($d in 1..3) {
-    python -m tools.view_micromesh "micromesh_density${d}_yz_refined_bc.vtk" --bc
-}
-```
+Values are rounded to the precision of the displayed color bars. Equal rounded peaks can hide local differences. Von Mises includes all six stress components and is shown for visualization. Orthotropic wood requires direction-dependent strength checks.
 
-> \* **Tapered springs.** The D1 view below shows the tapered springs we used to meet the 2% QoI convergence criterion across D1–D3. Red cubes mark fully fixed nodes. The coils represent distributed Y-direction springs on the top and bottom faces of the stub. Their stiffness decreases from 97.9 kip/in³ at Z = −1 in to zero at the beam interface (cyan). The solver applies no Y-only fixed restraints.
+| Field | D1-YZ | D2 | D3 |
+|---|---|---|---|
+| von Mises | ![D1 von Mises in psi](docs/images/d1yz/D1_von_mises_psi.png) | ![D2 von Mises in psi](docs/images/d1yz/D2_von_mises_psi.png) | ![D3 von Mises in psi](docs/images/d1yz/D3_von_mises_psi.png) |
+| ZZ compression | ![D1 ZZ compression in psi](docs/images/d1yz/D1_compression_psi.png) | ![D2 ZZ compression in psi](docs/images/d1yz/D2_compression_psi.png) | ![D3 ZZ compression in psi](docs/images/d1yz/D3_compression_psi.png) |
+| ZZ tension | ![D1 ZZ tension in psi](docs/images/d1yz/D1_tension_psi.png) | ![D2 ZZ tension in psi](docs/images/d1yz/D2_tension_psi.png) | ![D3 ZZ tension in psi](docs/images/d1yz/D3_tension_psi.png) |
+| YZ shear magnitude | ![D1 YZ shear magnitude in psi](docs/images/d1yz/D1_shear_yz_psi.png) | ![D2 YZ shear magnitude in psi](docs/images/d1yz/D2_shear_yz_psi.png) | ![D3 YZ shear magnitude in psi](docs/images/d1yz/D3_shear_yz_psi.png) |
+| XZ shear magnitude | ![D1 XZ shear magnitude in psi](docs/images/d1yz/D1_shear_xz_psi.png) | ![D2 XZ shear magnitude in psi](docs/images/d1yz/D2_shear_xz_psi.png) | ![D3 XZ shear magnitude in psi](docs/images/d1yz/D3_shear_xz_psi.png) |
 
-![D1 solver view showing the fixed stub and tapered springs on both bearing faces](docs/images/d1_tapered_springs.png)
-
-The following views show the geometric boundary tags in the VTK inputs.
-
-![D1 geometric boundary tags](docs/images/05_density1_dirichlet.png)
-
-![D2 geometric boundary tags](docs/images/06_density2_dirichlet.png)
-
-![D3 geometric boundary tags](docs/images/07_density3_dirichlet.png)
-
-The actual Redwood solver fixes all Hermite unknowns at supports below Z=−1 and uses a distributed bilateral Y-bearing stiffness on the outer Y faces over −1 ≤ Z ≤ 0, tapering smoothly to zero at the beam interface. Its cubic ramp is proportional to t²(3−2t), with t=−Z/(1 inch) in that band. Quarter-domain symmetry constraints are also applied. See [support formulation](redwood_1500/hex64.py). The observed convergence supports the effectiveness of this treatment for this study, but does not prove mathematically perfect or universally applicable boundary conditions.
-
-## Formulation and solve
-
-The tensor-product Hermite Hex64 formulation uses 64 supports per brick, 24 unknowns per support (three displacement values and seven physical derivative types per component), and 1,536 local unknowns. It uses a matrix-free preconditioned conjugate-gradient solver, not nearest-neighbor derivative recovery. The orthotropic Redwood model uses Z parallel to grain, 1,500 lbf downward parabolic tip traction and gravity (0.0174 lbf/in³).
-
-See [basis](redwood_1500/basis.py), [element operator](redwood_1500/hex64.py), [mesh reader](redwood_1500/mesh.py), [solver](redwood_1500/solve.py), and [study guide](redwood_1500/README.md).
-
-```powershell
-Set-Location (Join-Path $root "HermiteHex64_Glenn")
-python -m pip install -r requirements.txt
-$env:HEX64_MESH = "refined"
-Push-Location .\redwood_1500
-python solve.py
-Pop-Location
-.\redwood_1500\run_study.ps1 -Through 3 -Threads 20 -Every 10
-```
-
-The launcher verifies and reuses compatible checkpoints; otherwise it solves the requested densities. The recorded final run reused all three fields and recomputed both comparisons. D3 has 560,175,000 free unknowns; the estimated working budget is about 34 GiB, not a guaranteed maximum. Adjust thread count to hardware. A fresh solve may take many hours.
+On an XY cross section normal to the beam axis Z, YZ is the Y-directed shear traction and XZ is the X-directed shear traction. The longitudinal shear magnitude is `sqrt(YZ² + XZ²)` at a common point. A side view can display either component. The viewing direction does not define the traction.
 
 ## Convergence
 
-**Historical pairwise result.** The study reported zero failed beam elements in both comparisons. The [additional validation checks](redwood_1500/README.md#additional-validation-in-the-follow-up-revision) have not been run on the production fields. Each fine beam cell contributes 1,387 one-sided locations per QoI. Both readings are retained if either magnitude reaches 3 PSI. Only locations below 3 PSI on both meshes are excluded by the eligibility floor; this is a numerical-noise screening policy, not proof that every excluded value is noise. The stub is excluded. No clamp exemption and no averaging override are used. The maximum relative change from the coarse field must be ≤2% at every eligible location.
+For each nonnegative quantity of interest (QoI), compare values at matching physical locations before taking the largest change. The project uses `100 × |fine − coarse| / coarse` with a 2% limit for both pairs. Include a location if either value reaches 3 psi. A zero coarse value with an eligible fine value gives an unbounded change. Preserve both sides of element interfaces.
 
-| QoI | D1 → D2 maximum | D2 → D3 maximum | Result |
-|---|---:|---:|---|
-| Axial tension | 0.633284% | 0.321930% | PASS |
-| Axial compression | 0.633284% | 0.321930% | PASS |
-| Absolute YZ shear | 1.929689% | 1.033907% | PASS |
-
-| Coverage | D1 → D2 | D2 → D3 |
+| Maximum change | D1-YZ → D2 | D2 → D3 |
 |---|---:|---:|
-| Fine beam cells | 98,304 | 786,432 |
-| Scheduled samples per QoI | 136,347,648 | 1,090,781,184 |
-| Eligible tension samples | 65,118,416 | 521,002,620 |
-| Eligible compression samples | 65,118,416 | 521,002,620 |
-| Eligible shear samples | 133,940,780 | 1,070,883,348 |
-| Failed cells | 0 | 0 |
+| Scheduled ZZ tension | 0.6351% | 0.3219% |
+| Scheduled ZZ compression | 0.6351% | 0.3219% |
+| Scheduled absolute YZ | 1.9827% | 1.0339% |
+| Expanded interior check, worst primary QoI | **2.0733%** | 1.0447% |
+| Supplemental absolute XZ | **11.6770%** | **5.7745%** |
+| Supplemental resultant shear | **11.6771%** | **5.7728%** |
 
-Total scheduled sample-component comparisons: 3,681,386,496. This covers 100% of beam elements at the scheduled locations, not every point of the continuous domain or every stress tensor component as a convergence QoI.
+The expanded check catches a failure missed by the scheduled primary samples. XZ and resultant shear are separate diagnostics in this build. The final study status takes precedence over individual lines reporting a pass. Sampling every beam cell gives no bound between sample locations.
 
-| D3 sampled material quantity | PSI | Selected reference (PSI) |
+<details>
+<summary>XZ diagnostic captures · three percentage views and one stress view</summary>
+
+The percentage screenshots use a 0–12% scale. They do not contain density-pair labels, so they are grouped by quantity. Use the named VTU files below to identify each pair on a new run.
+
+| Magnitude change | Magnitude change | Magnitude change |
+|---|---|---|
+| ![XZ magnitude change view A](docs/images/d1yz/xz-change-a.png) | ![XZ magnitude change view B](docs/images/d1yz/xz-change-b.png) | ![XZ magnitude change view C](docs/images/d1yz/xz-change-c.png) |
+
+![Fine field absolute XZ shear in psi](docs/images/d1yz/xz-fine.png)
+
+</details>
+
+### Volume averaging
+
+We reused the displacement fields to measure how sensitive the results are to the size of the averaging region. [The averaging script](redwood_1500/neighborhood_means.py) integrates stress magnitudes before averaging, so opposite signs cannot cancel. It uses sixth- and eighth-order Gaussian quadrature and volume weights on the same physical D1 regions at each density. One ring includes the center and up to 26 neighbors, including diagonals. Two rings include up to 125 cells. Regions stop at the beam boundary.
+
+| Volume mean | D1-YZ → D2 | D2 → D3 |
 |---|---:|---:|
-| Axial tension | 543.2212 | 625 |
-| Axial compression | 543.2212 | 1,100 |
-| Longitudinal shear resultant | 70.3153 | 160 |
-| Transverse principal compression | 11.1534 | 425 |
-| Transverse principal tension | 11.1534 | Unrated |
+| YZ, single D1 cell | 1.6146% | 0.8329% |
+| XZ, single D1 cell | 6.4626% | 3.0717% |
+| Resultant, single D1 cell | 2.4841% | 1.2564% |
+| YZ, one ring | **1.2864%** | **0.6617%** |
+| Resultant, one ring | **1.4605%** | **0.7563%** |
+| XZ, one ring, ordinary cutoff | NO DATA | NO DATA |
+| XZ, one ring, fixed single-cell selection | 6.9086% | 3.3056% |
 
-All rated sampled quantities pass the selected reference screen. These are not ultimate strengths or certified allowable loads. See [material reference](https://getredwood.com/wp-content/uploads/2024/07/2022-Structural-Design-Values.pdf).
+All 14,400 one-ring centers qualified for YZ and resultant shear in both pairs. For XZ, all 32 and 40 previously eligible centers fell below 3 psi. The fixed-selection comparison keeps those centers visible. Averaging changes the measured quantity and cannot override a pointwise failure.
 
-## Stress views
+Directional averaging along selected axes remains untested. Further densification, local subdivision and more advanced discretization may reduce the remaining errors. Available computing capacity limited additional solves. Reaching 2% everywhere remains an open question, particularly near the support.
 
-From the solver root, export all four PNGs per density (off-screen rendering):
+## Model and meshes
 
-```powershell
-foreach ($d in 1..3) { python -u .\redwood_1500\view_psi.py --level $d }
-```
+The cantilever spans X = 0–4, Y = 0–8 and Z = 0–12 inches. The stub extends to Z = −3 inches. The [solver](redwood_1500/solve.py) uses matrix-free preconditioned conjugate gradients and quarter symmetry. Each tensor-product Hermite brick has 64 supports with 24 displacement and derivative unknowns per support. [Orthotropic Redwood](redwood_1500/hex64.py) has grain along Z, gravity at 0.0174 lbf/in³ and a downward parabolic tip load totaling 1,500 lbf.
 
-New Redwood exports sample 1,387 locations per beam element, including all 64 Hermite supports. Shear images show absolute YZ stress. Von Mises is visualization only. The historical table and images below used only the 64 supports. They have not been regenerated with the expanded viewer.
+Supports below Z = −1 inch are fixed. Over the final inch, the solver uses bilateral Y springs on both outer Y faces. Stiffness tapers from 97.9 kip/in³ at −1 to zero at 0. The geometric Uy tags in the VTK files are distinct from these solver springs.
 
-| Density | von Mises | Compression | Tension | Absolute YZ shear |
-|---|---:|---:|---:|---:|
-| D1 | 536.7447 | 536.9830 | 536.9830 | 70.3125 |
-| D2 | 540.2131 | 541.0339 | 541.0339 | 70.3142 |
-| D3 | 542.6336 | 543.2212 | 543.2212 | 70.3153 |
+| Density | Beam divisions X × Y × Z | Beam cells | With stub |
+|---|---|---:|---:|
+| D1-YZ | 8 × 36 × 50 | 14,400 | 17,856 |
+| D2 | 16 × 64 × 96 | 98,304 | 122,880 |
+| D3 | 32 × 128 × 192 | 786,432 | 983,040 |
 
-All values in PSI. The current viewer scales each image independently. See [viewer source](redwood_1500/view_psi.py).
+D1 starts with 8 × 32 × 48 beam divisions. [D1-YZ refinement](redwood_1500/prepare_yz.py) bisects Y intervals within the top and bottom half-inch and Z intervals in the first half-inch of the beam. D2 and D3 remain uniform. The [nested comparison](redwood_1500/nested_refinement.py) verifies containment and parent volume.
 
-![D1_von_mises_psi.png](docs/images/D1_von_mises_psi.png)
+| Coarse mesh | Intermediate mesh | Fine mesh |
+|---|---|---|
+| ![Coarse beam and stub](docs/images/d1yz/mesh-1.png) | ![Intermediate beam and stub](docs/images/d1yz/mesh-2.png) | ![Fine beam and stub](docs/images/d1yz/mesh-3.png) |
 
-![D1_compression_psi.png](docs/images/D1_compression_psi.png)
+The mesh captures are ordered by visible density. Check the counts above to identify the generated meshes.
 
-![D1_tension_psi.png](docs/images/D1_tension_psi.png)
+## Reproduce the study
 
-![D1_shear_psi.png](docs/images/D1_shear_psi.png)
+Use Windows PowerShell 5.1, Git and 64-bit Python with pip. Run the blocks in order in one session. The original machine used Python 3.14. The [launcher](redwood_1500/reproduce.py) builds all three tagged VTK meshes directly from the Cartesian dimensions. No prior checkpoint or companion checkout is required. The recorded run reused verified D2 and D3 fields. A fresh run solves all three and may differ in ordering, timing and floating-point rounding.
 
-![D2_von_mises_psi.png](docs/images/D2_von_mises_psi.png)
+**Budget first.** D3 has 560,175,000 free unknowns before symmetry reduction. One full vector is about 4.81 GiB. The solver estimates about 34 GiB of available RAM for its working set. Allow extra memory for the OS, visualization and comparisons, tens of GiB of free disk and potentially many hours. A 64 GiB machine is a reasonable starting point. Check the plan before solving.
 
-![D2_compression_psi.png](docs/images/D2_compression_psi.png)
+### 1. Install in a fresh clone
 
-![D2_tension_psi.png](docs/images/D2_tension_psi.png)
+~~~powershell
+git clone --single-branch --branch fix/redwood-validation-and-replay https://github.com/cognitiveforge630/HermiteHex64_Glenn.git
+if ($LASTEXITCODE) { throw "Clone failed" }
+Set-Location .\HermiteHex64_Glenn
+python -m venv .venv
+if ($LASTEXITCODE) { throw "Environment creation failed" }
+$py = (Resolve-Path .\.venv\Scripts\python.exe).Path
+& $py -m pip install -r requirements.txt
+if ($LASTEXITCODE) { throw "Dependency installation failed" }
+& $py -m pip check
+if ($LASTEXITCODE) { throw "Dependency check failed" }
+~~~
 
-![D2_shear_psi.png](docs/images/D2_shear_psi.png)
+### 2. Choose a new run directory and plan
 
-![D3_von_mises_psi.png](docs/images/D3_von_mises_psi.png)
+To resume in a new shell, return to the clone, set `$py` as above and repeat the environment block with the same run path. Skip mesh generation for an existing run.
 
-![D3_compression_psi.png](docs/images/D3_compression_psi.png)
+~~~powershell
+$run = Join-Path $HOME "Redwood-D1YZ-run01"
+$env:FEM_MICROMESH_ROOT = Join-Path $run "meshes"
+$env:FEM_HEX64_OUTPUT_ROOT = Join-Path $run "outputs"
+$env:HEX64_MESH = "refined"
+$env:HEX64_NESTED = "1"
+$dest = Join-Path $env:FEM_HEX64_OUTPUT_ROOT "redwood_1500\yz_refined"
+$driver = ".\redwood_1500\reproduce.py"
+~~~
 
-![D3_tension_psi.png](docs/images/D3_tension_psi.png)
+~~~powershell
+& $py -u $driver meshes
+if ($LASTEXITCODE) { throw "Mesh validation failed" }
+git rev-parse HEAD | Set-Content (Join-Path $run "revision.txt")
+& $py -m pip freeze | Set-Content (Join-Path $run "packages.txt")
+& $py -u $driver solve
+if ($LASTEXITCODE) { throw "Planning failed" }
+~~~
 
-![D3_shear_psi.png](docs/images/D3_shear_psi.png)
+Optional interactive geometry check from the same clone. The original mesh captures used the companion toolkit. This local viewer labels the density and cell count.
 
-## QoI views
+~~~powershell
+foreach ($d in 1..3) { & $py $driver view_mesh --level $d }
+~~~
 
-```powershell
-python .\redwood_1500\view_qoi.py all --level 2 --save
-python .\redwood_1500\view_qoi.py all --level 3 --save
-```
+### 3. Solve and compare
 
-Omit `--save` to open interactive windows. The existing viewer uses 50% translucent facets, a 0–2% scale, gray for cells with no eligible samples, and yellow for failed cells. All six exported views reported zero failures. The stub is wireframe-only. See [QoI viewer](redwood_1500/view_qoi.py). Bright green wireframes and translucent PSI facets are planned styling improvements, not current verified features.
+The following block starts the expensive work. Adjust the thread count for your processor. Rerun the solve command with `--resume` to validate and reuse completed levels. Interrupted levels restart. Keep source and meshes unchanged.
 
-![D1_D2_tension.png](docs/images/D1_D2_tension.png)
+~~~powershell
+& $py -u $driver solve --solve --levels 1 2 3 --resume --threads 8 --every 10
+if ($LASTEXITCODE) { throw "Solve failed" }
+& $py -u $driver shear_average --refresh --workers 4
+$code = $LASTEXITCODE
+if ($code -notin 0,2 -or !(Test-Path "$dest\study.json")) { throw "Comparison failed" }
+$study = Get-Content "$dest\study.json" -Raw | ConvertFrom-Json
+$study | Select-Object status, verification, verified_pass
+if ($code -eq 2 -and $study.status -ne "FAIL") { throw "Inspect comparison output" }
+~~~
 
-![D1_D2_compression.png](docs/images/D1_D2_compression.png)
+The reference run printed **Three-density project screen FAIL** and left verification pending. Exit 2 with a newly published failing study is a numerical result. Inspect any traceback, missing report or unexpected status before continuing. Preserve the original JSON, NPZ, CSV and common-grid evidence together.
 
-![D1_D2_shear.png](docs/images/D1_D2_shear.png)
+### 4. Export all fifteen stress maps
 
-![D2_D3_tension.png](docs/images/D2_D3_tension.png)
+~~~powershell
+foreach ($d in 1..3) {
+    & $py -u $driver view_psi_all --level $d --save
+    if ($LASTEXITCODE) { throw "Stress export failed at D$d" }
+}
+Invoke-Item $dest
+~~~
 
-![D2_D3_compression.png](docs/images/D2_D3_compression.png)
+Omit `--save` for interactive PyVista windows. Close each window to advance. [The viewer](redwood_1500/view_psi_all.py) writes five PNGs per density and prints the maxima. The filenames end in `von_mises_psi`, `compression_psi`, `tension_psi`, `shear_yz_psi` and `shear_xz_psi`. Camera placement and display scaling can differ from manually captured windows.
 
-![D2_D3_shear.png](docs/images/D2_D3_shear.png)
+### 5. Render convergence heatmaps
+
+~~~powershell
+foreach ($d in 2..3) {
+    & $py -u $driver view_qoi all --level $d --save
+    if ($LASTEXITCODE) { throw "Scheduled QoI export failed" }
+}
+& $py -u $driver xz_audit --grid 3
+if ($LASTEXITCODE) { throw "XZ audit failed" }
+& $py -u $driver neighborhood_means
+if ($LASTEXITCODE) { throw "Averaging failed" }
+$means = Get-ChildItem "$dest\diagnostics" -Directory -Filter "means-*" |
+    Sort-Object Name -Descending | Select-Object -First 1
+& $py -u $driver view_means $means.FullName --ring 1 --save
+if ($LASTEXITCODE) { throw "Mean heatmap export failed" }
+Invoke-Item $means.FullName
+~~~
+
+The scheduled maps cover tension, compression and YZ. The [XZ audit](redwood_1500/xz_audit.py) writes `D1_D2.vtu` and `D2_D3.vtu` on the common D3 grid. The [averaged viewer](redwood_1500/view_means.py) reads `means.npz` and `summary.json` and displays each pair on the common D1 grid. Yellow marks changes above 2%, gray marks excluded centers. Where no XZ means qualify, the caption identifies the fixed ring-zero selection. Use `--ring 0` or `--ring 2` for the other neighborhoods. Omit `--save` to rotate the models.
+
+To inspect a pointwise XZ percentage map, change the filename for the other pair as needed.
+
+~~~powershell
+$xz = Get-ChildItem "$dest\diagnostics" -Directory -Filter "xz-*" |
+    Sort-Object Name -Descending | Select-Object -First 1
+& $py -c "import sys,pyvista as pv; pv.read(sys.argv[1]).plot(scalars='XZ_magnitude_pct',clim=(0,12),cmap='turbo')" (Join-Path $xz.FullName "D2_D3.vtu")
+~~~
 
 ## Verification
 
-The final launcher reported `Three-density project screen PASS`. Retain the paired JSON, NPZ and CSV evidence and `study.json` together in the external output directory. See [bug register](bugs_report/BUG_REGISTER.md) and [verification notes](bugs_report/VERIFICATION.md).
+Check the cell counts, load, peak legends and both comparison pairs. A successful export confirms rendering only. The three-density screen, supplemental checks and independent replay are distinct. A new run should retain its own revision, dependency versions and reports. Never mix evidence across runs.
 
-```powershell
-.\redwood_1500\run_round6.ps1 -Full -Workers 4
-```
-
-The independent replay is computationally expensive. No claim of NASA approval is made. Keep generated outputs, private archives, personal paths and Git identity metadata out of the public release. Complete publication privacy verification remains pending.
+Related projects include [HermiteStructural](https://github.com/cognitiveforge630/HermiteStructural) for element research and [FEMPyVistaUnstructuredGrid](https://github.com/cognitiveforge630/FEMPyVistaUnstructuredGrid) for optional mesh inspection. With the same mesh environment variable, run `python -m tools.view_micromesh micromesh_density1_yz_refined_bc.vtk` from that toolkit to inspect the beam and stub. Substitute 2 or 3 for the other densities.
