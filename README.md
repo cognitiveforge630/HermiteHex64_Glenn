@@ -68,6 +68,8 @@ The D1→D2 sample count is **136,347,648 per component** and D2→D3 is **1,090
 
 > [!NOTE]
 > **\* Possible future refinement:** Modest, targeted changes to the mesh may improve convergence enough to support a lower stress screening floor. This has not yet been demonstrated and would require fresh solves and verification at the lower floor. Such refinement is outside the scope of this initial “get it working” study. Extending the included workflow to explore these improvements could become the subject of a future tutorial.
+>
+> **\* Potential denominator regularization study:** Denominator regularization is another possible direction to investigate for stabilizing relative QoI comparisons near zero stress and potentially supporting assessment at a lower PSI eligibility floor. It changes the convergence metric; by itself, it does not improve the computed stress fields or demonstrate better numerical convergence. Any proposed regularization scale would require justification, sensitivity checks, and comparison with unregularized percentage changes and absolute stress differences on both density pairs. This remains untested future work, outside the scope of the initial study; the current 15 psi floor, 2% criterion, and reported results are unchanged.
 
 ### Original independent 3 psi replay — historical FAIL, preserved
 
