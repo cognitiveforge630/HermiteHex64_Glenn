@@ -23,6 +23,8 @@ def physics(model, trace):
     if hasattr(model, "K_MAX"):
         support = dict(kind="bilateral tapered Y bearing", pad_in=model.PAD_IN,
                        k_max_lbf_in3=model.K_MAX, interval_in=[-1, 0])
+        if hasattr(model, "TAPER_PROFILE"):
+            support["profile"] = model.TAPER_PROFILE
     elif hasattr(model, "THICKNESS"):
         support = dict(kind="Y face trace plus Z0 interface springs", interval_in=[-1, 0],
                        upper_inclusive=False, thickness_in=model.THICKNESS,
@@ -147,7 +149,7 @@ def verify_equilibrium(v, system, *, scaled=False):
 def pair_names(level):
     pair = f"D{level-1}_D{level}"
     names = ["study.json", "common_d3.gz", "common_gauss.gz", "report.json", pair + ".json", pair + ".npz",
-             pair + ".csv", pair + "_shear_average.csv"]
+             pair + ".csv", pair + "_shear_average.csv", pair + "_splits.csv", pair + "_preview.vtu"]
     names.extend(f"{pair}_{field}.png" for field in ("tension", "compression", "shear"))
     if level == 2:
         names.append("before_after.csv")

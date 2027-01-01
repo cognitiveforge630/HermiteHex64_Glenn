@@ -1,5 +1,7 @@
 # HermiteHex64_Glenn
 
+> **Experimental branch** — [Quintic bearing and local shear refinement](QUINTIC.md). All results below describe the previous cubic study. The new previews require fresh solves and are geometry only.
+
 **Redwood cantilever · 1,500 lbf · D1-YZ / D2 / D3**  
 [Stress maps](#stress-maps) · [Convergence](#convergence) · [Reproduce the study](#reproduce-the-study) · [Verification](#verification)
 

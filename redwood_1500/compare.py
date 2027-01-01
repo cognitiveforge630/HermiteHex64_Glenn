@@ -351,13 +351,13 @@ def diagnostic_root():
     return root
 
 
-def compare(level, output=None, *, workers=0):
+def compare(level, output=None, *, workers=0, refine=False):
     require(0 <= workers <= 22, "Choose 0 (dense) or 1-22 tensor workers")
     if output is None:
         with checks.result_lock(RESULTS):
             pair_stamp(level)
             with checks.publication(diagnostic_root(), [level]) as stage:
-                return compare(level, stage, workers=workers)
+                return compare(level, stage, workers=workers, refine=refine)
 
     stamp = pair_stamp(level)
     a, u = load(level - 1)
@@ -378,6 +378,7 @@ def compare(level, output=None, *, workers=0):
             "Wrong physical parent or cell side")
     pattern = np.c_[a.h[p], b.h[ids], b.lo[ids] - a.lo[p]]
     groups, index = np.unique(pattern, axis=0, return_inverse=True)
+    xz_counts = np.zeros(len(ids), dtype=np.int64) if refine else None
     seen = np.zeros(len(ids), int)
     worst = np.zeros((len(ids), 3))
     extremes = np.zeros((2, len(ids), 3))
@@ -442,6 +443,9 @@ def compare(level, output=None, *, workers=0):
                     x, y, lambda: local(a, u, p[ix], centered=False),
                     lambda: local(b, v, ids[ix], centered=False),
                     h, k, d, POINTS, D, overrides), decisions)
+            if refine:
+                _, lateral = screen(abs(old_ref[..., 5]), abs(new_ref[..., 5]))
+                xz_counts[ix] = (lateral > LIMIT).sum(axis=1)
             failed = pct > LIMIT
             counts[0, ix] = eligible.sum(axis=1)
             counts[1, ix] = failed.sum(axis=1)
@@ -557,6 +561,14 @@ def compare(level, output=None, *, workers=0):
     report["sha256"] = {ext: checks.file_hash(prefix.with_suffix(ext))
                         for ext in (".npz", ".csv")}
     validate_pair(output, level, report, b, pair_stamp(level), POINTS, REFERENCES)
+    if refine:
+        if __package__:
+            from .shear_refine import export
+        else:
+            from shear_refine import export
+        require(xz_counts.sum() == supplemental["absolute_xz"]["failed"],
+                "Lateral failure count mismatch")
+        export(prefix, b, ids, p, xz_counts, counts[1, :, 2], CORNERS)
     report["status"] = pair_status(report)
     prefix.with_suffix(".json").write_text(json.dumps(report, indent=2, allow_nan=False))
     print(json.dumps(report, indent=2), flush=True)
@@ -583,10 +595,12 @@ if __name__ == "__main__":
         choices=[2, 3],
         help="Only compare this fine level with its predecessor",
     )
+    parser.add_argument("--refine", action="store_true", help="Write local shear subdivision previews")
+    parser.add_argument("--workers", type=int, default=0)
     args = parser.parse_args()
     levels = [args.pair] if args.pair else [2, 3]
     with checks.result_lock(RESULTS), checks.publication(diagnostic_root(), levels) as output, threadpool_limits(2):
-        reports = [compare(i, output) for i in levels]
+        reports = [compare(i, output, workers=args.workers, refine=args.refine) for i in levels]
         if not args.pair:
             if __package__:
                 from .mesh import read
