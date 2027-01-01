@@ -22,6 +22,12 @@
 |---|---|
 | ![D3 absolute YZ shear along the span](docs/images/d1yz/D3_shear_yz_psi.png) | ![D3 absolute XZ shear concentrated at the root](docs/images/d1yz/D3_shear_xz_psi.png) |
 
+**Signed transverse XY shear — D3 quintic saved-field visualization (PSI)**
+
+![PyVista 3D signed XY shear stress (tau_xy equals tau_yx), D3, PSI, 50 percent translucent facets and wireframe support](docs/images/d1yz/D3_shear_xy_signed_quintic_50pct.webp)
+
+<sub>Independent visualization from the local quintic-bearing D3 checkpoint (1,500 lbf), not the published cubic-bearing stress-map set above. Sampled element maximum-absolute XY shear is displayed with its sign: **−0.305864 to +0.305864 psi** across **786,432 beam cells** (1,387 sample locations per cell; no stress screen or averaging). The PyVista beam surface uses **50% facet opacity**, with a wireframe-only clamp stub. These are sampled **cell extrema mapped onto exterior facets**, not calculated stresses on those facets or certified continuous maxima. This XY component (`tau_xy = tau_yx`) is transverse-plane shear and differs from the longitudinal YZ/XZ shear components. Image captured from the interactive PyVista viewer on 2027-01-01.</sub>
+
 > [!WARNING]
 > Experimental, machine-generated research code under active review. The project uses a NASA Glenn-inspired mesh comparison criterion. There is no NASA certification or independent structural design validation. Do not use these results for safety-critical decisions.
 
