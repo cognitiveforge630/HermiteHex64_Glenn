@@ -3,6 +3,12 @@
 **Redwood cantilever · 1,500 lbf · D1-YZ / D2 / D3**  
 [Stress maps](#stress-maps) · [Convergence](#convergence) · [Reproduce the study](#reproduce-the-study) · [Verification](#verification)
 
+[![GoatCounter analytics](https://img.shields.io/badge/GoatCounter-README%20pixel%20experiment-276749?logo=github&logoColor=white)](https://cognitiveforge.goatcounter.com/)
+
+![GoatCounter README image tracking pixel (experimental, not a reliable GitHub view counter)](https://cognitiveforge.goatcounter.com/count?p=%2Fgithub%2FHermiteHex64_Glenn%2FREADME&t=HermiteHex64_Glenn%20GitHub%20README)
+
+<sub>**README tracking experiment:** This 1×1 GoatCounter image requests a separate `/github/HermiteHex64_Glenn/README` path in the existing Cognitive Forge GoatCounter dashboard. GitHub's image proxy (Camo) can fetch, cache, and serve the image without contacting GoatCounter for each visitor, so these requests **must not** be interpreted as actual unique visitors or complete GitHub README views. Use [GitHub Traffic](https://github.com/cognitiveforge630/HermiteHex64_Glenn/graphs/traffic) for native repository view and visitor counts. [GoatCounter pixel documentation](https://www.goatcounter.com/help/pixel).</sub>
+
 **Current result: QUALIFIED PASS (15 psi eligibility floor, 2% pointwise limit).** The 2026-12-31 saved-field sensitivity replay reports both D1-YZ→D2 and D2→D3 within 2% for eligible ZZ tension, ZZ compression, YZ shear, and resultant longitudinal shear. **XZ shear is BELOW_FLOOR at both comparisons (zero eligible points), not a measured convergence PASS.** This is a project-specific screen, not a NASA Glenn approval. [See full values, exclusions, and evidence limits](docs/CONVERGENCE_15PSI_2026-12-31.md).
 
 > **Historical, preserved:** the independent December 29 study **FAIL / VERIFIED** under the original **3 psi** floor remains valid for that different criterion. See the [final audit](bugs_report/FINAL_AUDIT.md) and [archived original summary](bugs_report/evidence/study_D1YZ_20261229.json). Do not reinterpret or overwrite those records. The local QuinticFast 15 psi replay is not identical to the published repository's legacy independent common-grid audit.
