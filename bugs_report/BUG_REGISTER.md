@@ -96,6 +96,7 @@ See [follow-up tests](../redwood_1500/test_repairs.py) and [Redwood tests](../re
 | BUG-056 | D1-YZ | Critical | [Sampled material exceedance escapes acceptance](#bug-056-sampled-material-exceedance-escapes-acceptance) | Include material maxima from every evaluated location in acceptance and replay. | **UNPATCHED** · Synthetic false PASS reproduced. |
 | BUG-057 | D1-YZ | Critical | [Full pair replay accepts false supplemental shear results](#bug-057-full-pair-replay-accepts-false-supplemental-shear-results) | Recompute supplemental statistics during replay. | **UNPATCHED** · Reproduced with altered summaries. |
 | BUG-058 | D1-YZ | Medium | [Resultant shear rounds down at the material limit](#bug-058-resultant-shear-rounds-down-at-the-material-limit) | Compare exact squared magnitudes before rounding. | **UNPATCHED** · Synthetic false PASS reproduced. |
+| BUG-059 | D1-YZ | Critical | [Interior Gauss points escape three-density convergence checks](#bug-059-interior-gauss-points-escape-three-density-convergence-checks) | Extend common evaluation and replay to D3 interior locations. | **UNPATCHED** · Two synthetic false PASS cases reproduced. |
 
 ### BUG-049 Fresh mesh generation stops on an empty results folder
 
@@ -193,6 +194,30 @@ uz = 2e-5 * (x - 0.5) * z
 At the D1 origin, calling `precise_stress(..., rational=True)` on the stored derivatives gives a squared YZ/XZ resultant strictly above 160². The magnitude exceeds 160 psi by approximately 5.49 × 10⁻¹⁵ psi. Conversion to float before the material decision yields 160.0 psi. Both pairs, the common screen and the combined study returned PASS. Full pair replays returned zero discrepancies across 11,096 and 88,768 samples per component.
 
 The difference is physically negligible but reverses a strict threshold decision. BUG-012 concerned rejection at equality. Here an above-limit value is accepted. Preserve the exact comparison of `YZ² + XZ²` against the squared limit through acceptance and replay. Test equality and values immediately above and below it, rounding only for display.
+
+### BUG-059 Interior Gauss points escape three-density convergence checks
+
+**UNPATCHED** · Critical · Reviewed source as of 2026-12-28 · [Common screen](../redwood_1500/coverage_checks.py#L92-L127) · [Interior evaluation](../redwood_1500/coverage_checks.py#L149-L184) · Related to BUG-043 and BUG-044
+
+The common three-density screen uses the scheduled 1,387 locations per D3 cell. The additional 512 Gauss locations are evaluated separately for each adjacent pair. Consequently, D3 interior evaluations can leave a D1 → D2 failure undiscovered. Union eligibility across all three densities is also absent at these locations.
+
+Two synthetic tests used unit cubes with 1, 8 and 64 nested cells. They populated Hermite values and derivatives from polynomial displacement fields, using the Redwood stiffness matrix, synthetic mesh readers and checkpoint stamps, and Python execution without Numba acceleration. No equilibrium solve was performed.
+
+| Test at a shared interior location | D1 YZ psi | D2 YZ psi | D3 YZ psi | Missed D1 → D2 change |
+|---|---:|---:|---:|---:|
+| Near the eligibility floor | 2.608474469 | 2.999999 | 3.000001 | 15.009713% |
+| Above the eligibility floor | 50.0000 | 51.0025 | 51.0025 | 2.0050% |
+
+Both pair comparisons, the scheduled common screen and finalization returned PASS in each test. Full pair replays returned zero discrepancies for 11,096 and 88,768 samples per component. In the second test, the reported D1 → D2 maximum was 1.9998%. Evaluating all three fields at the common D3 Gauss locations found 1,024 failing shear samples in each test. Controls with D3 near-floor Y displacement scaled by 0.999999, and with the second test's refined shear deviation from 50 psi scaled by 0.99, yielded zero failures under the expanded Gauss check.
+
+For reproducibility, let z0 be the third eight-point Gauss node on [0,1], divided by four (approximately 0.059308448760458876). Integrate the following shear functions along Z, divide by D[4,4], and store Y displacement and all corresponding Hermite derivatives. Use ux = 0 and uz = 2e-5 (x - 0.5) z for the other components.
+
+* Near-floor case, define g(z) = 3 + 3(z-z0)^2(z-0.5). D1 shear is g(z) - 1e-6 - 0.5(1-z)^4, D2 shear is g(z) - 1e-6, and D3 shear is g(z) + 1e-6.
+* Above-floor case, D1 shear is 50 psi. On D2 and D3, set b = 5/(1-12z0), p(z) = (1-2z)^5(1+2bz). For z < 0.5 use 50 + 1.0025 p(z)/p(z0). For z >= 0.5 use 50 + 0.9999(2z-1). Choose integration constants for continuous Y displacement at z = 0.5.
+
+Extend common evaluation and independent replay to all D3 Gauss locations and retain common eligibility for both adjacent comparisons. Preserve one-sided element values. Include the failing cases and below-tolerance controls in regression coverage. Adaptive search locations also need a consistent three-density comparison policy.
+
+This is an extension of the coverage gaps underlying BUG-043 and BUG-044 to the newer interior checks. The published Redwood study already reports FAIL. No production fields were replayed in this review, and no published stress error was established.
 
 ### BUG-014 Mesh-dependent clamp transition
 
