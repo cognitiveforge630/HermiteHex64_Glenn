@@ -4,6 +4,10 @@ from pathlib import Path
 import runpy
 import subprocess
 import sys
+import tempfile
+import shutil
+from stage_progress import timed
+from mesh_completion import reusable, publish
 import numpy as np
 import pyvista as pv
 
@@ -13,15 +17,27 @@ import mesh
 from nested_refinement import parents
 
 
+def generator_root():
+    sibling = Path(__file__).resolve().parents[2] / "FEMPyVistaUnstructuredGrid"
+    return Path(os.environ.get("FEM_MICROMESH_GENERATOR_ROOT", str(sibling))).resolve()
+
+def generator_revision():
+    root = generator_root()
+    def git(*args):
+        return subprocess.check_output(["git", "-C", str(root), *args], text=True).strip()
+    if git("status", "--porcelain"):
+        raise ValueError("Mesh generator must be a clean Git checkout")
+    return git("rev-parse", "HEAD")
+
 def generator_command(module, *arguments):
     """Run the companion generator, never construct production meshes here."""
-    sibling = Path(__file__).resolve().parents[2] / "FEMPyVistaUnstructuredGrid"
-    generator = Path(os.environ.get("FEM_MICROMESH_GENERATOR_ROOT", str(sibling))).resolve()
+    generator = generator_root()
     if not (generator / "tools" / (module + ".py")).is_file():
         raise FileNotFoundError(f"Companion generator not found: {generator}; see README")
-    subprocess.run([sys.executable, "-m", "tools." + module, *map(str, arguments)],
-                   cwd=generator, check=True,
-                   env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+    with timed(f"Companion {module}", interval=5):
+        subprocess.run([sys.executable, "-u", "-m", "tools." + module, *map(str, arguments)],
+                       cwd=generator, check=True,
+                       env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
 
 
 def select_refinement(source, axis, destination):
@@ -40,8 +56,8 @@ def select_refinement(source, axis, destination):
     np.savetxt(destination, ids, fmt="%d", header="element_id", comments="")
 
 
-def generate_level(i, uniform=False):
-    root = mesh.ROOT
+def generate_level(i, uniform=False, *, root=None):
+    root = mesh.ROOT if root is None else root
     f = 2**(i-1)
     stem = f"micromesh_density{i}"
     raw = root / (stem + "_raw.vtk")
@@ -57,10 +73,18 @@ def generate_level(i, uniform=False):
         ygrid = root / (stem + "_y_bc.vtk")
         for axis, source, dest in ((1, tagged, ygrid), (2, ygrid, target)):
             selection = root / (stem + f"_axis{axis}_selection.csv")
-            select_refinement(source, axis, selection)
+            with timed(f"D{i} axis {axis} selection", interval=5):
+                select_refinement(source, axis, selection)
             generator_command("micromesh_subdivide", source, "--csv", selection,
                               "--axis", "yz"[axis-1], 2, "--output", dest)
-    current = mesh.read(i)
+    with timed(f"D{i} tagged mesh import and validation", interval=5):
+        current = mesh.Mesh(pv.read(target))
+    check_counts(current, i, uniform)
+    return current
+
+def check_counts(current, i, uniform):
+    f = 2**(i-1)
+    refine = i == 1 and not uniform
     expected = (14400, 17856) if refine else (12288*f**3, 15360*f**3)
     if (int(current.beam.sum()), len(current.cells)) != expected:
         raise ValueError(f"Unexpected D{i} beam or total count")
@@ -68,21 +92,44 @@ def generate_level(i, uniform=False):
     return current
 
 
-def generate(uniform=False):
+def generate(uniform=False, through=3):
     root = mesh.ROOT
-    # Importing the mesh package creates an empty results directory.
-    for folder in (mesh.RESULTS, root):
-        if folder.exists() and any(folder.iterdir()):
-            raise FileExistsError(f"Nonempty folder: {folder}. To resume, skip meshes.")
     root.mkdir(parents=True, exist_ok=True)
-    for i in (1, 2, 3):
-        current = generate_level(i, uniform=uniform)
-        if i == 1:
-            base = current
+    allowed = {f"micromesh_density{i}_yz_refined_bc.vtk{ext}" for i in (1,2,3) for ext in ("", ".verified.json")}
+    for entry in root.iterdir():
+        if entry.name not in allowed and not (entry.is_dir() and entry.name.startswith(".mesh-build-D")):
+            raise FileExistsError(f"Unrecognized existing mesh artifact: {entry}; choose a fresh root")
+    revision = generator_revision()
+    for i in range(1, through+1):
+        target = root / f"micromesh_density{i}_yz_refined_bc.vtk"
+        config = dict(generator=revision, level=i, uniform=uniform,
+                      dimensions=[4,8,12], stub_length=3, release_depth=1,
+                      recipe="redwood-yz-v1", numpy=np.__version__,
+                      pyvista=pv.__version__, vtk=str(pv.vtk_version_info))
+        with timed(f"D{i} check completion record", interval=5):
+            reuse = reusable(target, config)
+        if reuse:
+            print(f"D{i}: verified file identity; reusing {target}", flush=True)
+            with timed(f"D{i} tagged mesh import and validation", interval=5):
+                current = mesh.read(i)
+                check_counts(current,i,uniform)
         else:
-            parents(previous, current)
-        if i == 3:
-            parents(base, current, ratio=4)
+            if mesh.RESULTS.exists() and any(mesh.RESULTS.iterdir()):
+                raise FileExistsError(f"Existing results: {mesh.RESULTS}; refusing to generate missing mesh")
+            staging = Path(tempfile.mkdtemp(prefix=f".mesh-build-D{i}-", dir=root))
+            print(f"D{i}: building in {staging}", flush=True)
+            current = generate_level(i, uniform, root=staging)
+        with timed(f"D{i} nested geometry validation", interval=5):
+            if i == 1:
+                base = current
+            else:
+                parents(previous,current)
+            if i == 3:
+                parents(base,current,ratio=4)
+        if not reuse:
+            with timed(f"D{i} publish verified mesh", interval=5):
+                publish(staging / target.name, target, config)
+            shutil.rmtree(staging)
         previous = current
 
 
@@ -118,9 +165,12 @@ def main():
     print("Meshes",mesh.ROOT,"Results",mesh.RESULTS,flush=True)
     stage = sys.argv.pop(1)
     if stage=="meshes":
-        if sys.argv[1:] not in ([], ["--uniform"]):
-            raise SystemExit("meshes accepts only --uniform (for baseline verification)")
-        generate(uniform="--uniform" in sys.argv)
+        import argparse
+        parser = argparse.ArgumentParser(description="Generate verified meshes only")
+        parser.add_argument("--uniform", action="store_true")
+        parser.add_argument("--through", type=int, choices=(1,2,3), default=3)
+        args = parser.parse_args()
+        generate(uniform=args.uniform, through=args.through)
     elif stage=="view_mesh":
         view_mesh()
     elif stage=="neighborhood_means" and len(sys.argv)>1:
