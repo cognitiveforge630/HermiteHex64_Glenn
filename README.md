@@ -119,6 +119,9 @@ Directional averaging along selected axes remains untested. Further densificatio
 
 The cantilever spans X = 0–4, Y = 0–8 and Z = 0–12 inches. The stub extends to Z = −3 inches. The [solver](redwood_1500/solve.py) uses matrix-free preconditioned conjugate gradients and quarter symmetry. Each tensor-product Hermite brick has 64 supports with 24 displacement and derivative unknowns per support. [Orthotropic Redwood](redwood_1500/hex64.py) has grain along Z, gravity at 0.0174 lbf/in³ and a downward parabolic tip load totaling 1,500 lbf.
 
+> [!NOTE]
+> **\* Purpose of this study:** This project explores the six-degree-of-freedom-or-higher role through a richer Hermite solid formulation, with the goal of improving displacement and stress accuracy beyond conventional solid elements that use only three translational degrees of freedom per node—a common formulation in finite element software. The Hex64 implementation used here carries **24 displacement and derivative unknowns per support**, rather than simply adding three independent nodal rotations. The aim is to assess what those additional unknowns can achieve, including near supports and in shear recovery. Better performance is a research objective; demonstrating an advantage requires controlled comparisons with three-DOF solid elements at comparable computational cost and under the same validation criteria.
+
 ### Dirichlet constraints and tapered spring support
 
 ![Tapered spring support illustration](docs/images/d1_tapered_springs.png)
