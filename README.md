@@ -57,24 +57,26 @@ On an XY cross section normal to the beam axis Z, YZ is the Y-directed shear tra
 
 ### Current experimental regularized result — 0 psi screening, 17 psi denominator
 
-| Quantity of interest | D1-YZ → D2 (max of scheduled/Gauss) | D2 → D3 (max of scheduled/Gauss) |
-|---|---:|---:|
-| ZZ tension | 0.632676% PASS | 0.320560% PASS |
-| ZZ compression | 0.632676% PASS | 0.320560% PASS |
-| |YZ| shear | 1.373093% PASS | 0.720498% PASS |
-| |XZ| shear | 1.894547% PASS | 0.964913% PASS |
-| Resultant longitudinal shear | 1.894518% PASS | 0.964912% PASS |
-| XX tension | 1.819975% PASS | 0.918122% PASS |
-| XX compression | 1.819975% PASS | 0.918122% PASS |
-| YY tension | 0.354912% PASS | 0.191137% PASS |
-| YY compression | 0.354912% PASS | 0.191137% PASS |
-| |XY| shear | 0.067286% PASS | 0.029582% PASS |
-| Von Mises | 0.629149% PASS | 0.318642% PASS |
-| Transverse principal compression | 1.819975% PASS | 0.918122% PASS |
-| Transverse principal tension | 1.819975% PASS | 0.918122% PASS |
-| Signed YZ | 1.373093% PASS | 0.720498% PASS |
-| Signed XZ | 1.894547% PASS | 0.964913% PASS |
-| Signed XY | 0.067286% PASS | 0.029582% PASS |
+| Quantity of interest | D1-YZ → D2 stress (psi) | D1→D2 max Δ (psi) | D1→D2 max change | D2 → D3 stress (psi) | D2→D3 max Δ (psi) | D2→D3 max change |
+|---|---:|---:|---:|---:|---:|---:|
+| ZZ tension | 530.538316 → 533.894902 | 3.356586 | 0.632676% PASS | 533.005755 → 534.714360 | 1.711056 | 0.320560% PASS |
+| ZZ compression | 530.538316 → 533.894902 | 3.356586 | 0.632676% PASS | 533.005755 → 534.714360 | 1.711056 | 0.320560% PASS |
+| Absolute YZ shear | 16.965400 → 17.198825 | 0.293944 | 1.373093% PASS | 16.990344 → 17.112828 | 0.154160 | 0.720498% PASS |
+| Absolute XZ shear | 3.103700 → 3.425773 | 0.322073 | 1.894547% PASS | 3.198262 → 3.362297 | 0.164035 | 0.964913% PASS |
+| Resultant longitudinal shear | 3.103705 → 3.425774 | 0.322068 | 1.894518% PASS | 3.198262 → 3.362297 | 0.164035 | 0.964912% PASS |
+| XX tension | 6.726121 → 7.035516 | 0.309396 | 1.819975% PASS | 6.865732 → 7.021813 | 0.156081 | 0.918122% PASS |
+| XX compression | 6.726121 → 7.035516 | 0.309396 | 1.819975% PASS | 6.865732 → 7.021813 | 0.156081 | 0.918122% PASS |
+| YY tension | 5.582966 → 5.643301 | 0.060335 | 0.354912% PASS | 5.849951 → 5.882444 | 0.032493 | 0.191137% PASS |
+| YY compression | 5.582966 → 5.643301 | 0.060335 | 0.354912% PASS | 5.849951 → 5.882444 | 0.032493 | 0.191137% PASS |
+| Absolute XY shear | 0.017534 → 0.006095 | 0.011439 | 0.067286% PASS | 0.006732 → 0.001703 | 0.005029 | 0.029582% PASS |
+| Von Mises | 528.839414 → 532.166601 | 3.332260 | 0.629149% PASS | 532.166601 → 533.862308 | 1.698519 | 0.318642% PASS |
+| Transverse principal compression | 6.726121 → 7.035516 | 0.309396 | 1.819975% PASS | 6.865732 → 7.021813 | 0.156081 | 0.918122% PASS |
+| Transverse principal tension | 6.726121 → 7.035516 | 0.309396 | 1.819975% PASS | 6.865732 → 7.021813 | 0.156081 | 0.918122% PASS |
+| Signed YZ | -16.965400 → -17.198825 | 0.293944 | 1.373093% PASS | -16.990344 → -17.112828 | 0.154160 | 0.720498% PASS |
+| Signed XZ | 3.103700 → 3.425773 | 0.322073 | 1.894547% PASS | -3.198262 → -3.362297 | 0.164035 | 0.964913% PASS |
+| Signed XY | -0.017534 → -0.006095 | 0.011439 | 0.067286% PASS | -0.006732 → -0.001703 | 0.005029 | 0.029582% PASS |
+
+**Reading the PSI columns:** Each coarse → fine stress pair is the measured QoI at the same physical sample attaining that transition's largest 17 psi-regularized percentage change (the governing grid was scheduled for every row). These are not the maximum stress magnitudes across the beam, and the D2 witness can differ between transitions. **Max Δ** is the largest absolute stress difference `abs(fine − coarse)` anywhere in the two sampling grids for that transition; it may occur at another point. All PSI values come from the same original quintic replay and are rounded to six decimal places. Signed shear retains its sign; compression rows report magnitudes. Global peak stress magnitudes for all 16 quantities were not recorded by this diagnostic.
 
 The *modified* pointwise error metric is `100 * abs(fine - coarse) / max(abs(coarse), 17 psi)`; all 16 QoIs passed on both grids and both density transitions. All sampled beam-side points through **z=0.0 in** are included. For small coarse stresses, this permits a maximum **0.34 psi** absolute difference, **not** an across-the-board 0.34 psi stress-error limit. The maximum detected high-stress tension difference was about **3.3566 psi** and its relative error remained below 2%. The original strict unscreened relative metric still fails up to the free end at `z=12 in`. See [provenance and qualified interpretation](docs/CONVERGENCE_17PSI_ZERO_SCREEN_2026-12-31.md). This diagnostic uses local **quintic** fields; `main`'s cubic-bearing solver and original independent verification remain unchanged.
 

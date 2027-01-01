@@ -51,224 +51,801 @@
       "pair": "D1_D2",
       "scheduled": 0.6326755049014755,
       "gauss": 0.6228796977828357,
-      "required_scale_psi": 0.04309716288713839
+      "required_scale_psi": 0.04309716288713839,
+      "max_delta_psi": 3.356585971518939,
+      "governing_grid": "scheduled",
+      "worst_stress_at_max_pct": {
+        "cell": 122784,
+        "sample": 715,
+        "xyz_in": [
+          3.875,
+          8,
+          0
+        ],
+        "coarse_psi": 530.5383163272062,
+        "fine_psi": 533.8949022987251,
+        "delta_psi": 3.356585971518939
+      },
+      "grid_max_delta_psi": {
+        "scheduled": 3.356585971518939,
+        "gauss": 3.294776588006357
+      }
     },
     {
       "qoi": "compression_zz",
       "pair": "D1_D2",
       "scheduled": 0.6326755049014458,
       "gauss": 0.6228796977828485,
-      "required_scale_psi": 0.04309716332128529
+      "required_scale_psi": 0.04309716332128529,
+      "max_delta_psi": 3.3565859715188253,
+      "governing_grid": "scheduled",
+      "worst_stress_at_max_pct": {
+        "cell": 115224,
+        "sample": 605,
+        "xyz_in": [
+          3.875,
+          0,
+          0
+        ],
+        "coarse_psi": 530.5383163272131,
+        "fine_psi": 533.894902298732,
+        "delta_psi": 3.3565859715188253
+      },
+      "grid_max_delta_psi": {
+        "scheduled": 3.3565859715188253,
+        "gauss": 3.294776588006016
+      }
     },
     {
       "qoi": "shear_yz",
       "pair": "D1_D2",
       "scheduled": 1.373092522464185,
       "gauss": 1.369807851101424,
-      "required_scale_psi": 4.776155011348315
+      "required_scale_psi": 4.776155011348315,
+      "max_delta_psi": 0.2939442753116772,
+      "governing_grid": "scheduled",
+      "worst_stress_at_max_pct": {
+        "cell": 61224,
+        "sample": 1306,
+        "xyz_in": [
+          2,
+          7.85,
+          0.1
+        ],
+        "coarse_psi": 16.965399506568794,
+        "fine_psi": 17.198825235387705,
+        "delta_psi": 0.23342572881891144
+      },
+      "grid_max_delta_psi": {
+        "scheduled": 0.2939442753116772,
+        "gauss": 0.2934988475236686
+      }
     },
     {
       "qoi": "shear_xz",
       "pair": "D1_D2",
       "scheduled": 1.8945470319396596,
       "gauss": 1.8847309095862192,
-      "required_scale_psi": 16.103649771487106
+      "required_scale_psi": 16.103649771487106,
+      "max_delta_psi": 0.3220729954297421,
+      "governing_grid": "scheduled",
+      "worst_stress_at_max_pct": {
+        "cell": 107544,
+        "sample": 726,
+        "xyz_in": [
+          3.65,
+          0,
+          0
+        ],
+        "coarse_psi": 3.1037004240418895,
+        "fine_psi": 3.4257734194716316,
+        "delta_psi": 0.3220729954297421
+      },
+      "grid_max_delta_psi": {
+        "scheduled": 0.3220729954297421,
+        "gauss": 0.32040425462965727
+      }
     },
     {
       "qoi": "resultant",
       "pair": "D1_D2",
       "scheduled": 1.8945182993457839,
       "gauss": 1.8812093923265896,
-      "required_scale_psi": 16.103405544439163
+      "required_scale_psi": 16.103405544439163,
+      "max_delta_psi": 0.3220681108887833,
+      "governing_grid": "scheduled",
+      "worst_stress_at_max_pct": {
+        "cell": 107544,
+        "sample": 726,
+        "xyz_in": [
+          3.65,
+          0,
+          0
+        ],
+        "coarse_psi": 3.1037054933586097,
+        "fine_psi": 3.425773604247393,
+        "delta_psi": 0.3220681108887833
+      },
+      "grid_max_delta_psi": {
+        "scheduled": 0.3220681108887833,
+        "gauss": 0.3198055966955202
+      }
     },
     {
       "qoi": "tension_xx",
       "pair": "D1_D2",
       "scheduled": 1.8199750787686477,
       "gauss": 1.7990263318838489,
-      "required_scale_psi": 15.469788169533505
+      "required_scale_psi": 15.469788169533505,
+      "max_delta_psi": 0.3093957633906701,
+      "governing_grid": "scheduled",
+      "worst_stress_at_max_pct": {
+        "cell": 45984,
+        "sample": 110,
+        "xyz_in": [
+          1.25,
+          8,
+          0
+        ],
+        "coarse_psi": 6.726120706699808,
+        "fine_psi": 7.035516470090478,
+        "delta_psi": 0.3093957633906701
+      },
+      "grid_max_delta_psi": {
+        "scheduled": 0.3093957633906701,
+        "gauss": 0.3058344764202543
+      }
     },
     {
       "qoi": "compression_xx",
       "pair": "D1_D2",
       "scheduled": 1.8199750787686477,
       "gauss": 1.799026331883974,
-      "required_scale_psi": 15.469788169533505
+      "required_scale_psi": 15.469788169533505,
+      "max_delta_psi": 0.3093957633906701,
+      "governing_grid": "scheduled",
+      "worst_stress_at_max_pct": {
+        "cell": 38424,
+        "sample": 0,
+        "xyz_in": [
+          1.25,
+          0,
+          0
+        ],
+        "coarse_psi": 6.7261207067002,
+        "fine_psi": 7.03551647009087,
+        "delta_psi": 0.3093957633906701
+      },
+      "grid_max_delta_psi": {
+        "scheduled": 0.3093957633906701,
+        "gauss": 0.3058344764202756
+      }
     },
     {
       "qoi": "tension_yy",
       "pair": "D1_D2",
       "scheduled": 0.35491180346832546,
       "gauss": 0.35489225078701087,
-      "required_scale_psi": 1.997614973253936
+      "required_scale_psi": 1.997614973253936,
+      "max_delta_psi": 0.060335006589615325,
+      "governing_grid": "scheduled",
+      "worst_stress_at_max_pct": {
+        "cell": 68547,
+        "sample": 35,
+        "xyz_in": [
+          2,
+          7.4125,
+          0.4
+        ],
+        "coarse_psi": 5.582965507118535,
+        "fine_psi": 5.643300513708151,
+        "delta_psi": 0.060335006589615325
+      },
+      "grid_max_delta_psi": {
+        "scheduled": 0.060335006589615325,
+        "gauss": 0.06033168263379185
+      }
     },
     {
       "qoi": "compression_yy",
       "pair": "D1_D2",
       "scheduled": 0.35491180346696705,
       "gauss": 0.35489225078672354,
-      "required_scale_psi": 1.997614973243611
+      "required_scale_psi": 1.997614973243611,
+      "max_delta_psi": 0.0603350065893844,
+      "governing_grid": "scheduled",
+      "worst_stress_at_max_pct": {
+        "cell": 54267,
+        "sample": 1289,
+        "xyz_in": [
+          2,
+          0.5875,
+          0.4
+        ],
+        "coarse_psi": 5.582965507118738,
+        "fine_psi": 5.643300513708122,
+        "delta_psi": 0.0603350065893844
+      },
+      "grid_max_delta_psi": {
+        "scheduled": 0.0603350065893844,
+        "gauss": 0.060331682633743
+      }
     },
     {
       "qoi": "shear_xy",
       "pair": "D1_D2",
       "scheduled": 0.06728629997468201,
       "gauss": 0.03730062546925252,
-      "required_scale_psi": 0.571933549784797
+      "required_scale_psi": 0.571933549784797,
+      "max_delta_psi": 0.01143867099569594,
+      "governing_grid": "scheduled",
+      "worst_stress_at_max_pct": {
+        "cell": 122784,
+        "sample": 1312,
+        "xyz_in": [
+          4,
+          7.9875,
+          0.037500000000000006
+        ],
+        "coarse_psi": 0.017534049480740783,
+        "fine_psi": 0.006095378485044844,
+        "delta_psi": 0.01143867099569594
+      },
+      "grid_max_delta_psi": {
+        "scheduled": 0.01143867099569594,
+        "gauss": 0.006341106329772929
+      }
     },
     {
       "qoi": "von_mises",
       "pair": "D1_D2",
       "scheduled": 0.6291487443249258,
       "gauss": 0.6202247938913111,
-      "required_scale_psi": 0.14114474899981638
+      "required_scale_psi": 0.14114474899981638,
+      "max_delta_psi": 3.3322596294657387,
+      "governing_grid": "scheduled",
+      "worst_stress_at_max_pct": {
+        "cell": 122784,
+        "sample": 836,
+        "xyz_in": [
+          3.9,
+          8,
+          0
+        ],
+        "coarse_psi": 528.839414426299,
+        "fine_psi": 532.1666009616573,
+        "delta_psi": 3.3271865353583507
+      },
+      "grid_max_delta_psi": {
+        "scheduled": 3.3322596294657387,
+        "gauss": 3.2799702938372093
+      }
     },
     {
       "qoi": "compression_transverse",
       "pair": "D1_D2",
       "scheduled": 1.819975078697071,
       "gauss": 1.799026314831382,
-      "required_scale_psi": 15.469788168925103
+      "required_scale_psi": 15.469788168925103,
+      "max_delta_psi": 0.30939576337850205,
+      "governing_grid": "scheduled",
+      "worst_stress_at_max_pct": {
+        "cell": 38424,
+        "sample": 0,
+        "xyz_in": [
+          1.25,
+          0,
+          0
+        ],
+        "coarse_psi": 6.726120706712383,
+        "fine_psi": 7.035516470090885,
+        "delta_psi": 0.30939576337850205
+      },
+      "grid_max_delta_psi": {
+        "scheduled": 0.30939576337850205,
+        "gauss": 0.30583447352133497
+      }
     },
     {
       "qoi": "tension_transverse",
       "pair": "D1_D2",
       "scheduled": 1.819975078697076,
       "gauss": 1.7990263148312569,
-      "required_scale_psi": 15.469788168925147
+      "required_scale_psi": 15.469788168925147,
+      "max_delta_psi": 0.30939576337850294,
+      "governing_grid": "scheduled",
+      "worst_stress_at_max_pct": {
+        "cell": 45984,
+        "sample": 110,
+        "xyz_in": [
+          1.25,
+          8,
+          0
+        ],
+        "coarse_psi": 6.72612070671199,
+        "fine_psi": 7.035516470090493,
+        "delta_psi": 0.30939576337850294
+      },
+      "grid_max_delta_psi": {
+        "scheduled": 0.30939576337850294,
+        "gauss": 0.30583447352131365
+      }
     },
     {
       "qoi": "signed_yz",
       "pair": "D1_D2",
       "scheduled": 1.373092522464185,
       "gauss": 1.369807851101424,
-      "required_scale_psi": 4.776155011348315
+      "required_scale_psi": 4.776155011348315,
+      "max_delta_psi": 0.2939442753116772,
+      "governing_grid": "scheduled",
+      "worst_stress_at_max_pct": {
+        "cell": 61224,
+        "sample": 1306,
+        "xyz_in": [
+          2,
+          7.85,
+          0.1
+        ],
+        "coarse_psi": -16.965399506568794,
+        "fine_psi": -17.198825235387705,
+        "delta_psi": 0.23342572881891144
+      },
+      "grid_max_delta_psi": {
+        "scheduled": 0.2939442753116772,
+        "gauss": 0.2934988475236686
+      }
     },
     {
       "qoi": "signed_xz",
       "pair": "D1_D2",
       "scheduled": 1.8945470319396596,
       "gauss": 1.8847309095862192,
-      "required_scale_psi": 16.103649771487106
+      "required_scale_psi": 16.103649771487106,
+      "max_delta_psi": 0.3220729954297421,
+      "governing_grid": "scheduled",
+      "worst_stress_at_max_pct": {
+        "cell": 107544,
+        "sample": 726,
+        "xyz_in": [
+          3.65,
+          0,
+          0
+        ],
+        "coarse_psi": 3.1037004240418895,
+        "fine_psi": 3.4257734194716316,
+        "delta_psi": 0.3220729954297421
+      },
+      "grid_max_delta_psi": {
+        "scheduled": 0.3220729954297421,
+        "gauss": 0.32040425462965727
+      }
     },
     {
       "qoi": "signed_xy",
       "pair": "D1_D2",
       "scheduled": 0.06728629997468201,
       "gauss": 0.03730062546925252,
-      "required_scale_psi": 0.571933549784797
+      "required_scale_psi": 0.571933549784797,
+      "max_delta_psi": 0.01143867099569594,
+      "governing_grid": "scheduled",
+      "worst_stress_at_max_pct": {
+        "cell": 122784,
+        "sample": 1312,
+        "xyz_in": [
+          4,
+          7.9875,
+          0.037500000000000006
+        ],
+        "coarse_psi": -0.017534049480740783,
+        "fine_psi": -0.006095378485044844,
+        "delta_psi": 0.01143867099569594
+      },
+      "grid_max_delta_psi": {
+        "scheduled": 0.01143867099569594,
+        "gauss": 0.006341106329772929
+      }
     },
     {
       "qoi": "tension_zz",
       "pair": "D2_D3",
       "scheduled": 0.3205602426990272,
       "gauss": 0.31865799363685543,
-      "required_scale_psi": 0.004610919592950951
+      "required_scale_psi": 0.004610919592950951,
+      "max_delta_psi": 1.7110557450939723,
+      "governing_grid": "scheduled",
+      "worst_stress_at_max_pct": {
+        "cell": 982848,
+        "sample": 231,
+        "xyz_in": [
+          3.8875,
+          8,
+          0
+        ],
+        "coarse_psi": 533.0057554675622,
+        "fine_psi": 534.7143600108888,
+        "delta_psi": 1.7086045433266008
+      },
+      "grid_max_delta_psi": {
+        "scheduled": 1.7110557450939723,
+        "gauss": 1.700316832558201
+      }
     },
     {
       "qoi": "compression_zz",
       "pair": "D2_D3",
       "scheduled": 0.32056024269910843,
       "gauss": 0.31865799363909825,
-      "required_scale_psi": 0.004610918752613261
+      "required_scale_psi": 0.004610918752613261,
+      "max_delta_psi": 1.7110557450945407,
+      "governing_grid": "scheduled",
+      "worst_stress_at_max_pct": {
+        "cell": 952368,
+        "sample": 121,
+        "xyz_in": [
+          3.8875,
+          0,
+          0
+        ],
+        "coarse_psi": 533.005755467569,
+        "fine_psi": 534.714360010896,
+        "delta_psi": 1.7086045433270556
+      },
+      "grid_max_delta_psi": {
+        "scheduled": 1.7110557450945407,
+        "gauss": 1.7003168325703655
+      }
     },
     {
       "qoi": "shear_yz",
       "pair": "D2_D3",
       "scheduled": 0.7204980902285908,
       "gauss": 0.7190314933355051,
-      "required_scale_psi": 0.09850785630334274
+      "required_scale_psi": 0.09850785630334274,
+      "max_delta_psi": 0.15416017604193044,
+      "governing_grid": "scheduled",
+      "worst_stress_at_max_pct": {
+        "cell": 461329,
+        "sample": 1245,
+        "xyz_in": [
+          2,
+          0.14375,
+          0.075
+        ],
+        "coarse_psi": 16.990343578503847,
+        "fine_psi": 17.112828253842707,
+        "delta_psi": 0.12248467533886043
+      },
+      "grid_max_delta_psi": {
+        "scheduled": 0.15416017604193044,
+        "gauss": 0.15405095616492304
+      }
     },
     {
       "qoi": "shear_xz",
       "pair": "D2_D3",
       "scheduled": 0.9649132604388952,
       "gauss": 0.962578154655394,
-      "required_scale_psi": 8.20176271373061
+      "required_scale_psi": 8.20176271373061,
+      "max_delta_psi": 0.16403525427461219,
+      "governing_grid": "scheduled",
+      "worst_stress_at_max_pct": {
+        "cell": 921408,
+        "sample": 594,
+        "xyz_in": [
+          3.675,
+          8,
+          0
+        ],
+        "coarse_psi": 3.198262067415318,
+        "fine_psi": 3.36229732168993,
+        "delta_psi": 0.16403525427461219
+      },
+      "grid_max_delta_psi": {
+        "scheduled": 0.16403525427461219,
+        "gauss": 0.16363828629141697
+      }
     },
     {
       "qoi": "resultant",
       "pair": "D2_D3",
       "scheduled": 0.9649120641921596,
       "gauss": 0.9622630416999393,
-      "required_scale_psi": 8.201752545633356
+      "required_scale_psi": 8.201752545633356,
+      "max_delta_psi": 0.16403505091266712,
+      "governing_grid": "scheduled",
+      "worst_stress_at_max_pct": {
+        "cell": 921408,
+        "sample": 594,
+        "xyz_in": [
+          3.675,
+          8,
+          0
+        ],
+        "coarse_psi": 3.19826227158826,
+        "fine_psi": 3.362297322500927,
+        "delta_psi": 0.16403505091266712
+      },
+      "grid_max_delta_psi": {
+        "scheduled": 0.16403505091266712,
+        "gauss": 0.1635847170889897
+      }
     },
     {
       "qoi": "tension_xx",
       "pair": "D2_D3",
       "scheduled": 0.9181221299397514,
       "gauss": 0.916477085054733,
-      "required_scale_psi": 7.804038104487887
+      "required_scale_psi": 7.804038104487887,
+      "max_delta_psi": 0.15608076208975774,
+      "governing_grid": "scheduled",
+      "worst_stress_at_max_pct": {
+        "cell": 706368,
+        "sample": 1355,
+        "xyz_in": [
+          2.7916666666666665,
+          8,
+          0
+        ],
+        "coarse_psi": 6.865731970232187,
+        "fine_psi": 7.021812732321945,
+        "delta_psi": 0.15608076208975774
+      },
+      "grid_max_delta_psi": {
+        "scheduled": 0.15608076208975774,
+        "gauss": 0.15580110445930462
+      }
     },
     {
       "qoi": "compression_xx",
       "pair": "D2_D3",
       "scheduled": 0.9181221299398977,
       "gauss": 0.916477085058965,
-      "required_scale_psi": 7.8040381044891305
+      "required_scale_psi": 7.8040381044891305,
+      "max_delta_psi": 0.1560807620897826,
+      "governing_grid": "scheduled",
+      "worst_stress_at_max_pct": {
+        "cell": 675888,
+        "sample": 1343,
+        "xyz_in": [
+          2.7916666666666665,
+          0,
+          0
+        ],
+        "coarse_psi": 6.865731970232565,
+        "fine_psi": 7.021812732322347,
+        "delta_psi": 0.1560807620897826
+      },
+      "grid_max_delta_psi": {
+        "scheduled": 0.1560807620897826,
+        "gauss": 0.15580110446002404
+      }
     },
     {
       "qoi": "tension_yy",
       "pair": "D2_D3",
       "scheduled": 0.19113690925271912,
       "gauss": 0.19113624423397577,
-      "required_scale_psi": 0.1636127697204559
+      "required_scale_psi": 0.1636127697204559,
+      "max_delta_psi": 0.03249327457296225,
+      "governing_grid": "scheduled",
+      "worst_stress_at_max_pct": {
+        "cell": 519893,
+        "sample": 104,
+        "xyz_in": [
+          2,
+          7.43125,
+          0.34375
+        ],
+        "coarse_psi": 5.849950629392788,
+        "fine_psi": 5.882443903965751,
+        "delta_psi": 0.03249327457296225
+      },
+      "grid_max_delta_psi": {
+        "scheduled": 0.03249327457296225,
+        "gauss": 0.03249316151977588
+      }
     },
     {
       "qoi": "compression_yy",
       "pair": "D2_D3",
       "scheduled": 0.19113690925825716,
       "gauss": 0.1911362442411021,
-      "required_scale_psi": 0.16361276972579816
+      "required_scale_psi": 0.16361276972579816,
+      "max_delta_psi": 0.03249327457390372,
+      "governing_grid": "scheduled",
+      "worst_stress_at_max_pct": {
+        "cell": 463013,
+        "sample": 1226,
+        "xyz_in": [
+          2,
+          0.56875,
+          0.34375
+        ],
+        "coarse_psi": 5.849950629392203,
+        "fine_psi": 5.882443903966107,
+        "delta_psi": 0.03249327457390372
+      },
+      "grid_max_delta_psi": {
+        "scheduled": 0.03249327457390372,
+        "gauss": 0.03249316152098736
+      }
     },
     {
       "qoi": "shear_xy",
       "pair": "D2_D3",
       "scheduled": 0.02958207798771418,
       "gauss": 0.015743749719811326,
-      "required_scale_psi": 0.2514476628955705
+      "required_scale_psi": 0.2514476628955705,
+      "max_delta_psi": 0.00502895325791141,
+      "governing_grid": "scheduled",
+      "worst_stress_at_max_pct": {
+        "cell": 982848,
+        "sample": 1298,
+        "xyz_in": [
+          4,
+          7.9875,
+          0
+        ],
+        "coarse_psi": 0.006731915303249283,
+        "fine_psi": 0.0017029620453378727,
+        "delta_psi": 0.00502895325791141
+      },
+      "grid_max_delta_psi": {
+        "scheduled": 0.00502895325791141,
+        "gauss": 0.0026764374523679255
+      }
     },
     {
       "qoi": "von_mises",
       "pair": "D2_D3",
       "scheduled": 0.31864216126146755,
       "gauss": 0.31665390460425424,
-      "required_scale_psi": 0.013495825146820836
+      "required_scale_psi": 0.013495825146820836,
+      "max_delta_psi": 1.6985188752382783,
+      "governing_grid": "scheduled",
+      "worst_stress_at_max_pct": {
+        "cell": 952368,
+        "sample": 242,
+        "xyz_in": [
+          3.9,
+          0,
+          0
+        ],
+        "coarse_psi": 532.1666009616638,
+        "fine_psi": 533.8623081204797,
+        "delta_psi": 1.6957071588159351
+      },
+      "grid_max_delta_psi": {
+        "scheduled": 1.6985188752382783,
+        "gauss": 1.687818752968269
+      }
     },
     {
       "qoi": "compression_transverse",
       "pair": "D2_D3",
       "scheduled": 0.918122129939767,
       "gauss": 0.9164770824982839,
-      "required_scale_psi": 7.80403810448802
+      "required_scale_psi": 7.80403810448802,
+      "max_delta_psi": 0.1560807620897604,
+      "governing_grid": "scheduled",
+      "worst_stress_at_max_pct": {
+        "cell": 675888,
+        "sample": 1343,
+        "xyz_in": [
+          2.7916666666666665,
+          0,
+          0
+        ],
+        "coarse_psi": 6.865731970232587,
+        "fine_psi": 7.021812732322347,
+        "delta_psi": 0.1560807620897604
+      },
+      "grid_max_delta_psi": {
+        "scheduled": 0.1560807620897604,
+        "gauss": 0.15580110402470826
+      }
     },
     {
       "qoi": "tension_transverse",
       "pair": "D2_D3",
       "scheduled": 0.9181221299396208,
       "gauss": 0.916477082494052,
-      "required_scale_psi": 7.804038104486777
+      "required_scale_psi": 7.804038104486777,
+      "max_delta_psi": 0.15608076208973554,
+      "governing_grid": "scheduled",
+      "worst_stress_at_max_pct": {
+        "cell": 706368,
+        "sample": 1355,
+        "xyz_in": [
+          2.7916666666666665,
+          8,
+          0
+        ],
+        "coarse_psi": 6.8657319702322095,
+        "fine_psi": 7.021812732321945,
+        "delta_psi": 0.15608076208973554
+      },
+      "grid_max_delta_psi": {
+        "scheduled": 0.15608076208973554,
+        "gauss": 0.15580110402398883
+      }
     },
     {
       "qoi": "signed_yz",
       "pair": "D2_D3",
       "scheduled": 0.7204980902285908,
       "gauss": 0.7190314933355051,
-      "required_scale_psi": 0.09850785630334274
+      "required_scale_psi": 0.09850785630334274,
+      "max_delta_psi": 0.15416017604193044,
+      "governing_grid": "scheduled",
+      "worst_stress_at_max_pct": {
+        "cell": 461329,
+        "sample": 1245,
+        "xyz_in": [
+          2,
+          0.14375,
+          0.075
+        ],
+        "coarse_psi": -16.990343578503847,
+        "fine_psi": -17.112828253842707,
+        "delta_psi": 0.12248467533886043
+      },
+      "grid_max_delta_psi": {
+        "scheduled": 0.15416017604193044,
+        "gauss": 0.15405095616492304
+      }
     },
     {
       "qoi": "signed_xz",
       "pair": "D2_D3",
       "scheduled": 0.9649132604388952,
       "gauss": 0.962578154655394,
-      "required_scale_psi": 8.20176271373061
+      "required_scale_psi": 8.20176271373061,
+      "max_delta_psi": 0.16403525427461219,
+      "governing_grid": "scheduled",
+      "worst_stress_at_max_pct": {
+        "cell": 921408,
+        "sample": 594,
+        "xyz_in": [
+          3.675,
+          8,
+          0
+        ],
+        "coarse_psi": -3.198262067415318,
+        "fine_psi": -3.36229732168993,
+        "delta_psi": 0.16403525427461219
+      },
+      "grid_max_delta_psi": {
+        "scheduled": 0.16403525427461219,
+        "gauss": 0.16363828629141697
+      }
     },
     {
       "qoi": "signed_xy",
       "pair": "D2_D3",
       "scheduled": 0.02958207798771418,
       "gauss": 0.015743749719811326,
-      "required_scale_psi": 0.2514476628955705
+      "required_scale_psi": 0.2514476628955705,
+      "max_delta_psi": 0.00502895325791141,
+      "governing_grid": "scheduled",
+      "worst_stress_at_max_pct": {
+        "cell": 982848,
+        "sample": 1298,
+        "xyz_in": [
+          4,
+          7.9875,
+          0
+        ],
+        "coarse_psi": -0.006731915303249283,
+        "fine_psi": -0.0017029620453378727,
+        "delta_psi": 0.00502895325791141
+      },
+      "grid_max_delta_psi": {
+        "scheduled": 0.00502895325791141,
+        "gauss": 0.0026764374523679255
+      }
     }
-  ]
+  ],
+  "stress_values_note": "Worst-stress witnesses are coarse and fine QoI values at the same physical sample attaining maximum 17 psi-regularized percentage change, not the peak field stress. max_delta_psi is the maximum absolute paired difference across both grids, which may occur at a different point. Source: original operator summary.json supplied in the replay transcript."
 }
