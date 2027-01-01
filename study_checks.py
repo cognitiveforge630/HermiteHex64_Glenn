@@ -23,6 +23,8 @@ def physics(model, trace):
     if hasattr(model, "K_MAX"):
         support = dict(kind="bilateral tapered Y bearing", pad_in=model.PAD_IN,
                        k_max_lbf_in3=model.K_MAX, interval_in=[-1, 0])
+        if hasattr(model, "TAPER_PROFILE"):
+            support["profile"] = model.TAPER_PROFILE
     elif hasattr(model, "THICKNESS"):
         support = dict(kind="Y face trace plus Z0 interface springs", interval_in=[-1, 0],
                        upper_inclusive=False, thickness_in=model.THICKNESS,

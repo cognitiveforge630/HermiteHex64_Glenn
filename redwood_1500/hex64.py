@@ -57,17 +57,20 @@ PAD_IN = 1.0
 K_MAX = 0.089 * E / PAD_IN
 
 
+TAPER_PROFILE = "quintic smoothstep"
+
+
 def taper(z):
     t = np.clip(-np.asarray(z), 0.0, 1.0)  # distance in units of one inch
-    return K_MAX * t**2 * (3 - 2 * t)
+    return K_MAX * t**3 * (10 + t * (6 * t - 15))
 
 
 def bearing_mass(z):
     """Integrate k(z) N_i N_j on the last inch of stub only."""
     n = 6 * (len(z) - 1) + 2
     mass = np.zeros((n, n))
-    # Two seventh-degree functions and the cubic ramp give degree 17.
-    points, weights = np.polynomial.legendre.leggauss(9)
+    # Two seventh-degree functions and the quintic ramp give degree 19.
+    points, weights = np.polynomial.legendre.leggauss(10)
     for i, h in enumerate(np.diff(z)):
         lo, hi = max(z[i], -1.0), min(z[i + 1], 0.0)
         if hi <= lo:

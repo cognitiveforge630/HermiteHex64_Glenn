@@ -197,6 +197,7 @@ def main():
         write_table(results,out/'summary.csv')
         (out/'summary.json').write_text(json.dumps(results,indent=2,allow_nan=False))
         print(out/'summary.json')
+        return out/'summary.json'
 
 
 if __name__=='__main__':

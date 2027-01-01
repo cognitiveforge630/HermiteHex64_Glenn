@@ -82,7 +82,9 @@ def test_mesh_rejects_before_narrowing(folder,invalid,monkeypatch):
 
 
 def test_exact_source_compatibility():
-    for folder in ['.','continuous','spring_z0','tapered','redwood_1500']:
+    # Changing the bearing law invalidates every prior cubic checkpoint.
+    assert c.prior_source_id(c.source_id(ROOT/'redwood_1500')) is None
+    for folder in ['.','continuous','spring_z0','tapered']:
         assert c.prior_source_id(c.source_id(ROOT/folder)) is not None
     assert c.prior_source_id('unknown') is None
 

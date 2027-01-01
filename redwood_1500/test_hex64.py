@@ -124,7 +124,7 @@ def test_bearing():
 
     np.testing.assert_allclose(
         taper([-1, -0.75, -0.5, -0.25, 0]),
-        97900 * np.array([1, 0.84375, 0.5, 0.15625, 0]),
+        97900 * np.array([1, 0.896484375, 0.5, 0.103515625, 0]),
     )
     for count in (2, 5):
         axes = [
