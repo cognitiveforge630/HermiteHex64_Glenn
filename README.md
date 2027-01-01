@@ -216,6 +216,20 @@ $$
 
 Stiffness drops from 97,900 lbf/in³ at z = −1 in to zero at the beam root. Both slope and curvature vanish at each end. The checkpoint identity includes the taper profile.
 
+### Spring type and directional restraints
+
+The support is a **distributed bilateral (bidirectional) linear elastic Y-displacement spring foundation with a spatially quintic stiffness taper**. Springs on both outer Y faces resist displacement in either +Y or −Y: the restoring traction is `T_y = −k(z) u_y`, with `T_x = T_z = 0` for the spring contribution. This is not unilateral contact, a compression-only spring, or a nonlinear force–displacement law; the quintic variation is with position z, not displacement.
+
+| Region | X displacement | Y displacement | Z displacement |
+|---|---|---|---|
+| Deep stub (z < −1 in) | Fixed | Fixed | Fixed |
+| Transition band (−1 ≤ z < 0 in), Y = 0 and Y = 8 faces | Free | Bilateral tapered spring | Free |
+| Transition band, away from the Y faces | Free | Free | Free |
+| Beam (z ≥ 0 in) | Free | Free | Free |
+
+Here **free** means no imposed support restraint in that direction, not zero internal stress or zero displacement. The quarter-model additionally enforces symmetry on its cut planes. At z = −1 in the spring stiffness is maximal; at z = 0 it vanishes. The deeper stub fixes all Hermite displacement and derivative unknowns. The VTK Dirichlet markers are mesh tags, not the executable spring law. In [`hex64.py`](redwood_1500/hex64.py), `free_mask()` imposes the deep clamp, `bearing_mass()` integrates the distributed stiffness, and `System.bearing()` / `System.stiffness()` apply it only to the Y-displacement field.
+
+
 ## Signed XY shear
 
 ![PyVista 3D signed XY shear stress (tau_xy equals tau_yx), D3, PSI, 50 percent translucent facets and wireframe support](docs/images/d1yz/D3_shear_xy_signed_quintic_50pct.webp)
