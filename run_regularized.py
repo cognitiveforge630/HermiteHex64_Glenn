@@ -67,7 +67,7 @@ def generator(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("stage", choices=["plan", "run", "resume", "replay", "xy"])
+    parser.add_argument("stage", choices=["plan", "run", "resume", "replay", "maps", "xy"])
     parser.add_argument("--workers", type=int, choices=range(1, 23), default=6)
     parser.add_argument("--threads", type=int, default=8)
     parser.add_argument("--root", type=Path, default=ROOT / "outputs/regularized")
@@ -91,6 +91,11 @@ def main():
     def driver(*args):
         subprocess.run([sys.executable, "-u", str(STUDY / "reproduce.py"), *args],
                        cwd=ROOT, check=True)
+    if args.stage == "maps":
+        for level in (1, 2, 3):
+            subprocess.run([sys.executable, "-u", str(STUDY / "view_psi_all.py"),
+                            "--level", str(level), "--save"], cwd=ROOT, check=True)
+        return
     if args.stage == "xy":
         subprocess.run([sys.executable, "-u", str(STUDY / "export_xy_shear.py"),
                         "--interactive", "--level", "3", "--workers", str(args.workers)], check=True)
