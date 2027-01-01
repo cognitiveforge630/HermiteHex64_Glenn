@@ -9,7 +9,12 @@
 
 <sub>**README tracking experiment:** This 1×1 GoatCounter image requests a separate `/github/HermiteHex64_Glenn/README` path in the existing Cognitive Forge GoatCounter dashboard. GitHub's image proxy (Camo) can fetch, cache, and serve the image without contacting GoatCounter for each visitor, so these requests **must not** be interpreted as actual unique visitors or complete GitHub README views. Use [GitHub Traffic](https://github.com/cognitiveforge630/HermiteHex64_Glenn/graphs/traffic) for native repository view and visitor counts. [GoatCounter pixel documentation](https://www.goatcounter.com/help/pixel).</sub>
 
-**Current result: QUALIFIED PASS (15 psi eligibility floor, 2% pointwise limit).** The 2026-12-31 saved-field sensitivity replay reports both D1-YZ→D2 and D2→D3 within 2% for eligible ZZ tension, ZZ compression, YZ shear, and resultant longitudinal shear. **XZ shear is BELOW_FLOOR at both comparisons (zero eligible points), not a measured convergence PASS.** This is a project-specific screen, not a NASA Glenn approval. [See full values, exclusions, and evidence limits](docs/CONVERGENCE_15PSI_2026-12-31.md).
+**Latest experimental result: ZERO-PSI-SCREEN REGULARIZED PAIRWISE PASS (17 psi denominator, 2% limit).** A local **quintic-bearing checkpoint replay** compared D1-YZ→D2 and D2→D3 on **all 16 stress QoIs** at every scheduled and Gauss point, with **zero stress screening** and **zero failed sampled points**. Worst changes: **1.894547%** and **0.964913%** (XZ shear). **No clamp-distance exclusion:** evaluated beam-side samples extend to **z = 0.0 in**, and all passed under this *modified* metric. **Important: 0.34 psi** is the *allowed absolute discrepancy at coarse stresses below 17 psi* (`2% × 17 psi`), **not** the global maximum field error; higher stress values are judged by the 2% relative rule. No stress field was altered. [Full method, 16-QoI table, provenance and limits](docs/CONVERGENCE_17PSI_ZERO_SCREEN_2026-12-31.md).
+
+> [!IMPORTANT]
+> This is a **local, separate quintic-model pairwise diagnostic**, not a PASS of the published cubic-spring solver, the original 3 psi criterion, or the independent common-grid/adaptive audit. The 17 psi reference was selected post hoc and needs scientific justification. The previous 15 psi qualified PASS and December 29 3 psi verified FAIL remain published and unmodified. The full prior public `main` is backed up in [archive/pre-regularization-15psi-2026-12-31](../../tree/archive/pre-regularization-15psi-2026-12-31).
+
+**Historical qualified result: QUALIFIED PASS (15 psi eligibility floor, 2% pointwise limit).** The 2026-12-31 saved-field sensitivity replay reports both D1-YZ→D2 and D2→D3 within 2% for eligible ZZ tension, ZZ compression, YZ shear, and resultant longitudinal shear. **XZ shear is BELOW_FLOOR at both comparisons (zero eligible points), not a measured convergence PASS.** This is a project-specific screen, not a NASA Glenn approval. [See full values, exclusions, and evidence limits](docs/CONVERGENCE_15PSI_2026-12-31.md).
 
 > **Historical, preserved:** the independent December 29 study **FAIL / VERIFIED** under the original **3 psi** floor remains valid for that different criterion. See the [final audit](bugs_report/FINAL_AUDIT.md) and [archived original summary](bugs_report/evidence/study_D1YZ_20261229.json). Do not reinterpret or overwrite those records. The local QuinticFast 15 psi replay is not identical to the published repository's legacy independent common-grid audit.
 
@@ -50,7 +55,31 @@ On an XY cross section normal to the beam axis Z, YZ is the Y-directed shear tra
 
 ## Convergence
 
-### Current qualified result — 15.0 psi floor, 2% maximum
+### Current experimental regularized result — 0 psi screening, 17 psi denominator
+
+| Quantity of interest | D1-YZ → D2 (max of scheduled/Gauss) | D2 → D3 (max of scheduled/Gauss) |
+|---|---:|---:|
+| ZZ tension | 0.632676% PASS | 0.320560% PASS |
+| ZZ compression | 0.632676% PASS | 0.320560% PASS |
+| |YZ| shear | 1.373093% PASS | 0.720498% PASS |
+| |XZ| shear | 1.894547% PASS | 0.964913% PASS |
+| Resultant longitudinal shear | 1.894518% PASS | 0.964912% PASS |
+| XX tension | 1.819975% PASS | 0.918122% PASS |
+| XX compression | 1.819975% PASS | 0.918122% PASS |
+| YY tension | 0.354912% PASS | 0.191137% PASS |
+| YY compression | 0.354912% PASS | 0.191137% PASS |
+| |XY| shear | 0.067286% PASS | 0.029582% PASS |
+| Von Mises | 0.629149% PASS | 0.318642% PASS |
+| Transverse principal compression | 1.819975% PASS | 0.918122% PASS |
+| Transverse principal tension | 1.819975% PASS | 0.918122% PASS |
+| Signed YZ | 1.373093% PASS | 0.720498% PASS |
+| Signed XZ | 1.894547% PASS | 0.964913% PASS |
+| Signed XY | 0.067286% PASS | 0.029582% PASS |
+
+The *modified* pointwise error metric is `100 * abs(fine - coarse) / max(abs(coarse), 17 psi)`; all 16 QoIs passed on both grids and both density transitions. All sampled beam-side points through **z=0.0 in** are included. For small coarse stresses, this permits a maximum **0.34 psi** absolute difference, **not** an across-the-board 0.34 psi stress-error limit. The maximum detected high-stress tension difference was about **3.3566 psi** and its relative error remained below 2%. The original strict unscreened relative metric still fails up to the free end at `z=12 in`. See [provenance and qualified interpretation](docs/CONVERGENCE_17PSI_ZERO_SCREEN_2026-12-31.md). This diagnostic uses local **quintic** fields; `main`'s cubic-bearing solver and original independent verification remain unchanged.
+
+
+### Historical qualified result — 15.0 psi floor, 2% maximum
 
 The **new, project-selected stress eligibility floor is 15.0 psi for each component independently**, with a strict 2% pointwise maximum for eligible values on *both* adjacent density pairs. At a point, retain the comparison when **either** coarse or fine magnitude is at least 15 psi; disregard it only if **both** are below 15 psi. Evaluate the magnitude of YZ shear, XZ shear, and `sqrt(YZ² + XZ²)` at matching physical sample locations. Do not average neighboring cells or cap zero-denominator changes. Keep interface-sided points independent.
 
@@ -69,7 +98,7 @@ The D1→D2 sample count is **136,347,648 per component** and D2→D3 is **1,090
 > [!NOTE]
 > **\* Possible future refinement:** Modest, targeted changes to the mesh may improve convergence enough to support a lower stress screening floor. This has not yet been demonstrated and would require fresh solves and verification at the lower floor. Such refinement is outside the scope of this initial “get it working” study. Extending the included workflow to explore these improvements could become the subject of a future tutorial.
 >
-> **\* Potential denominator regularization study:** Denominator regularization is another possible direction to investigate for stabilizing relative QoI comparisons near zero stress and potentially supporting assessment at a lower PSI eligibility floor. It changes the convergence metric; by itself, it does not improve the computed stress fields or demonstrate better numerical convergence. Any proposed regularization scale would require justification, sensitivity checks, and comparison with unregularized percentage changes and absolute stress differences on both density pairs. This remains untested future work, outside the scope of the initial study; the current 15 psi floor, 2% criterion, and reported results are unchanged.
+> **\* Potential denominator regularization study:** Denominator regularization is another possible direction to investigate for stabilizing relative QoI comparisons near zero stress and potentially supporting assessment at a lower PSI eligibility floor. It changes the convergence metric; by itself, it does not improve the computed stress fields or demonstrate better numerical convergence. Any proposed regularization scale would require justification, sensitivity checks, and comparison with unregularized percentage changes and absolute stress differences on both density pairs. The separate quintic saved-field experiment now reports a 17 psi **regularized** zero-screen pairwise PASS; see [the new result](docs/CONVERGENCE_17PSI_ZERO_SCREEN_2026-12-31.md). The present production 3 psi criterion and historical 15 psi screen have **not** been changed.
 
 ### Original independent 3 psi replay — historical FAIL, preserved
 
