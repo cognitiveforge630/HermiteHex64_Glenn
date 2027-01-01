@@ -66,6 +66,9 @@ The D1→D2 sample count is **136,347,648 per component** and D2→D3 is **1,090
 
 **Sensitivity matters:** at 10 psi, D1→D2 resultant shear still **FAILS at 2.3808742%**; it passes at 12.5 psi (1.9433999%), 15 psi (1.7201748%), and 20 psi (1.4052382%). Raising a floor changes the tested domain rather than improving the saved numerical solutions. Consult the [15 psi sensitivity evidence and excluded sample counts](docs/CONVERGENCE_15PSI_2026-12-31.md).
 
+> [!NOTE]
+> **\* Possible future refinement:** Modest, targeted changes to the mesh may improve convergence enough to support a lower stress screening floor. This has not yet been demonstrated and would require fresh solves and verification at the lower floor. Such refinement is outside the scope of this initial “get it working” study. Extending the included workflow to explore these improvements could become the subject of a future tutorial.
+
 ### Original independent 3 psi replay — historical FAIL, preserved
 
 The earlier independent saved-field audit used a **3 psi floor** and additional interior/common-grid validation, with this historical outcome:
