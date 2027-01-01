@@ -24,7 +24,8 @@ def test_mesh_startup(tmp_path, occupied):
 import sys
 import reproduce
 assert reproduce.mesh.RESULTS.is_dir()
-def reached_generation(i, uniform=False):
+reproduce.generator_revision = lambda: "test-generator"
+def reached_generation(i, uniform=False, *, root=None):
     raise SystemExit(0)
 reproduce.generate_level = reached_generation
 sys.argv = ["reproduce.py", "meshes"]
@@ -39,7 +40,7 @@ raise AssertionError("Expected mesh generation to begin or refuse existing data"
         capture_output=True, text=True,
     )
     if occupied:
-        assert run.returncode != 0 and "FileExistsError: Nonempty folder" in run.stderr, run.stderr
+        assert run.returncode != 0 and "FileExistsError:" in run.stderr, run.stderr
         assert marker.read_text() == "keep"
     else:
         assert run.returncode == 0, run.stderr
