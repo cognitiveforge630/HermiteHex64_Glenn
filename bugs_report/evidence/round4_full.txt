@@ -1,0 +1,306 @@
+Windows PowerShell 5.1
+Copyright (C) Microsoft Corporation. All rights reserved.
+
+PS <USER_HOME>> cd "<USER_HOME>\repos\2026_12_22_1_PyHermiteStructural\HermiteHex64_Glenn"
+PS <USER_HOME>\repos\2026_12_22_1_PyHermiteStructural\HermiteHex64_Glenn> python -u .\redwood_1500\audit_round4.py --full
+Isolated audit folder <USER_HOME>\repos\2026_12_22_1_PyHermiteStructural\HermiteHex64_Glenn\redwood_1500\results\round3-d1wi4b7x
+Running python -m pytest -q
+Preflight OK
+Running python solve.py
+Preflight OK
+D1 to D2 stress check: 0/98,304 cells, 2% limit
+D1 to D2 stress check: 8,192/98,304 cells, 2% limit
+D1 to D2 stress check: 12,288/98,304 cells, 2% limit
+D1 to D2 stress check: 20,480/98,304 cells, 2% limit
+D1 to D2 stress check: 24,576/98,304 cells, 2% limit
+D1 to D2 stress check: 32,768/98,304 cells, 2% limit
+D1 to D2 stress check: 36,864/98,304 cells, 2% limit
+D1 to D2 stress check: 45,056/98,304 cells, 2% limit
+D1 to D2 stress check: 49,152/98,304 cells, 2% limit
+D1 to D2 stress check: 57,344/98,304 cells, 2% limit
+D1 to D2 stress check: 61,440/98,304 cells, 2% limit
+D1 to D2 stress check: 69,632/98,304 cells, 2% limit
+D1 to D2 stress check: 73,728/98,304 cells, 2% limit
+D1 to D2 stress check: 81,920/98,304 cells, 2% limit
+D1 to D2 stress check: 86,016/98,304 cells, 2% limit
+D1 to D2 stress check: 94,208/98,304 cells, 2% limit
+{
+  "pair": "D1_D2",
+  "sampled_psi": [
+    {
+      "tension_zz": 539.2088132658464,
+      "compression_zz": 539.2088132658538,
+      "shear_parallel": 70.31485469854806,
+      "compression_transverse": 11.13362025115962,
+      "tension_transverse_unrated": 11.133620251159515
+    },
+    {
+      "tension_zz": 541.8537975260369,
+      "compression_zz": 541.853797526045,
+      "shear_parallel": 70.31525677603102,
+      "compression_transverse": 11.144926892178315,
+      "tension_transverse_unrated": 11.144926892178209
+    }
+  ],
+  "references_psi": {
+    "tension_zz": 625.0,
+    "compression_zz": 1100.0,
+    "shear_parallel": 160.0,
+    "compression_transverse": 425.0
+  },
+  "within_references": true,
+  "stamp": "d653c71874ef230649393b6c124509145be74b108aaa96e8388f61e3c2e12522",
+  "beam_cells": 98304,
+  "beam_nodes": 107185,
+  "floor_psi": 3.0,
+  "limit_pct": 2.0,
+  "samples_per_component": 136347648,
+  "failed_cells": 0,
+  "passed": true,
+  "tension": {
+    "coarse_psi": 526.7573150056281,
+    "fine_psi": 530.0931857754498,
+    "passed": true,
+    "below_floor": 71229232,
+    "eligible": 65118416,
+    "failed": 0,
+    "failed_cells": 0,
+    "max_pct": 0.6332841851063854,
+    "element": 7584,
+    "xyz": [
+      0.08333333333333333,
+      8.0,
+      0.0
+    ]
+  },
+  "compression": {
+    "coarse_psi": 526.7573150056343,
+    "fine_psi": 530.0931857754567,
+    "passed": true,
+    "below_floor": 71229232,
+    "eligible": 65118416,
+    "failed": 0,
+    "failed_cells": 0,
+    "max_pct": 0.6332841851065291,
+    "element": 24,
+    "xyz": [
+      0.08333333333333333,
+      0.0,
+      0.0
+    ]
+  },
+  "shear": {
+    "coarse_psi": 3.9098200619587327,
+    "fine_psi": 3.9852674396070924,
+    "passed": true,
+    "below_floor": 2406868,
+    "eligible": 133940780,
+    "failed": 0,
+    "failed_cells": 0,
+    "max_pct": 1.9296892555859024,
+    "element": 69025,
+    "xyz": [
+      2.0,
+      7.9625,
+      0.175
+    ]
+  },
+  "sha256": {
+    ".npz": "d73a4ac4e0fcffd712257b2d9270359e833f7c6d683fa94aadbac61e3dacdb54",
+    ".csv": "3df1f0b6b3b2907f7ceca394d2752876b485dbdddb2055f9ec3e6a927aef0b47"
+  }
+}
+D1_D2 QoI pass True outside shear failures 0 patch max % 1.2898940058940118 within stress references True
+D1->D2 {'samples_per_component': 136347648, 'rechecked_locations': 0, 'shifted_eligibility_changes': 0, 'shifted_failure_changes': 0, 'tiny_positive_coarse_to_eligible': 0, 'exact_zero_to_eligible': 0, 'material_peaks_near_limit': 0}
+{'tension': 0.6332841851063854, 'compression': 0.6332841851065291, 'shear': 1.9296892555859024}
+Failed cells 0, material True
+D2 to D3 stress check: 0/786,432 cells, 2% limit
+D2 to D3 stress check: 8,192/786,432 cells, 2% limit
+D2 to D3 stress check: 16,384/786,432 cells, 2% limit
+D2 to D3 stress check: 24,576/786,432 cells, 2% limit
+D2 to D3 stress check: 32,768/786,432 cells, 2% limit
+D2 to D3 stress check: 40,960/786,432 cells, 2% limit
+D2 to D3 stress check: 49,152/786,432 cells, 2% limit
+D2 to D3 stress check: 57,344/786,432 cells, 2% limit
+D2 to D3 stress check: 65,536/786,432 cells, 2% limit
+D2 to D3 stress check: 73,728/786,432 cells, 2% limit
+D2 to D3 stress check: 81,920/786,432 cells, 2% limit
+D2 to D3 stress check: 90,112/786,432 cells, 2% limit
+D2 to D3 stress check: 98,304/786,432 cells, 2% limit
+D2 to D3 stress check: 106,496/786,432 cells, 2% limit
+D2 to D3 stress check: 114,688/786,432 cells, 2% limit
+D2 to D3 stress check: 122,880/786,432 cells, 2% limit
+D2 to D3 stress check: 131,072/786,432 cells, 2% limit
+D2 to D3 stress check: 139,264/786,432 cells, 2% limit
+D2 to D3 stress check: 147,456/786,432 cells, 2% limit
+D2 to D3 stress check: 155,648/786,432 cells, 2% limit
+D2 to D3 stress check: 163,840/786,432 cells, 2% limit
+D2 to D3 stress check: 172,032/786,432 cells, 2% limit
+D2 to D3 stress check: 180,224/786,432 cells, 2% limit
+D2 to D3 stress check: 188,416/786,432 cells, 2% limit
+D2 to D3 stress check: 196,608/786,432 cells, 2% limit
+D2 to D3 stress check: 204,800/786,432 cells, 2% limit
+D2 to D3 stress check: 212,992/786,432 cells, 2% limit
+D2 to D3 stress check: 221,184/786,432 cells, 2% limit
+D2 to D3 stress check: 229,376/786,432 cells, 2% limit
+D2 to D3 stress check: 237,568/786,432 cells, 2% limit
+D2 to D3 stress check: 245,760/786,432 cells, 2% limit
+D2 to D3 stress check: 253,952/786,432 cells, 2% limit
+D2 to D3 stress check: 262,144/786,432 cells, 2% limit
+D2 to D3 stress check: 270,336/786,432 cells, 2% limit
+D2 to D3 stress check: 278,528/786,432 cells, 2% limit
+D2 to D3 stress check: 286,720/786,432 cells, 2% limit
+D2 to D3 stress check: 294,912/786,432 cells, 2% limit
+D2 to D3 stress check: 303,104/786,432 cells, 2% limit
+D2 to D3 stress check: 311,296/786,432 cells, 2% limit
+D2 to D3 stress check: 319,488/786,432 cells, 2% limit
+D2 to D3 stress check: 327,680/786,432 cells, 2% limit
+D2 to D3 stress check: 335,872/786,432 cells, 2% limit
+D2 to D3 stress check: 344,064/786,432 cells, 2% limit
+D2 to D3 stress check: 352,256/786,432 cells, 2% limit
+D2 to D3 stress check: 360,448/786,432 cells, 2% limit
+D2 to D3 stress check: 368,640/786,432 cells, 2% limit
+D2 to D3 stress check: 376,832/786,432 cells, 2% limit
+D2 to D3 stress check: 385,024/786,432 cells, 2% limit
+D2 to D3 stress check: 393,216/786,432 cells, 2% limit
+D2 to D3 stress check: 401,408/786,432 cells, 2% limit
+D2 to D3 stress check: 409,600/786,432 cells, 2% limit
+D2 to D3 stress check: 417,792/786,432 cells, 2% limit
+D2 to D3 stress check: 425,984/786,432 cells, 2% limit
+D2 to D3 stress check: 434,176/786,432 cells, 2% limit
+D2 to D3 stress check: 442,368/786,432 cells, 2% limit
+D2 to D3 stress check: 450,560/786,432 cells, 2% limit
+D2 to D3 stress check: 458,752/786,432 cells, 2% limit
+D2 to D3 stress check: 466,944/786,432 cells, 2% limit
+D2 to D3 stress check: 475,136/786,432 cells, 2% limit
+D2 to D3 stress check: 483,328/786,432 cells, 2% limit
+D2 to D3 stress check: 491,520/786,432 cells, 2% limit
+D2 to D3 stress check: 499,712/786,432 cells, 2% limit
+D2 to D3 stress check: 507,904/786,432 cells, 2% limit
+D2 to D3 stress check: 516,096/786,432 cells, 2% limit
+D2 to D3 stress check: 524,288/786,432 cells, 2% limit
+D2 to D3 stress check: 532,480/786,432 cells, 2% limit
+D2 to D3 stress check: 540,672/786,432 cells, 2% limit
+D2 to D3 stress check: 548,864/786,432 cells, 2% limit
+D2 to D3 stress check: 557,056/786,432 cells, 2% limit
+D2 to D3 stress check: 565,248/786,432 cells, 2% limit
+D2 to D3 stress check: 573,440/786,432 cells, 2% limit
+D2 to D3 stress check: 581,632/786,432 cells, 2% limit
+D2 to D3 stress check: 589,824/786,432 cells, 2% limit
+D2 to D3 stress check: 598,016/786,432 cells, 2% limit
+D2 to D3 stress check: 606,208/786,432 cells, 2% limit
+D2 to D3 stress check: 614,400/786,432 cells, 2% limit
+D2 to D3 stress check: 622,592/786,432 cells, 2% limit
+D2 to D3 stress check: 630,784/786,432 cells, 2% limit
+D2 to D3 stress check: 638,976/786,432 cells, 2% limit
+D2 to D3 stress check: 647,168/786,432 cells, 2% limit
+D2 to D3 stress check: 655,360/786,432 cells, 2% limit
+D2 to D3 stress check: 663,552/786,432 cells, 2% limit
+D2 to D3 stress check: 671,744/786,432 cells, 2% limit
+D2 to D3 stress check: 679,936/786,432 cells, 2% limit
+D2 to D3 stress check: 688,128/786,432 cells, 2% limit
+D2 to D3 stress check: 696,320/786,432 cells, 2% limit
+D2 to D3 stress check: 704,512/786,432 cells, 2% limit
+D2 to D3 stress check: 712,704/786,432 cells, 2% limit
+D2 to D3 stress check: 720,896/786,432 cells, 2% limit
+D2 to D3 stress check: 729,088/786,432 cells, 2% limit
+D2 to D3 stress check: 737,280/786,432 cells, 2% limit
+D2 to D3 stress check: 745,472/786,432 cells, 2% limit
+D2 to D3 stress check: 753,664/786,432 cells, 2% limit
+D2 to D3 stress check: 761,856/786,432 cells, 2% limit
+D2 to D3 stress check: 770,048/786,432 cells, 2% limit
+D2 to D3 stress check: 778,240/786,432 cells, 2% limit
+{
+  "pair": "D2_D3",
+  "sampled_psi": [
+    {
+      "tension_zz": 541.8547474112095,
+      "compression_zz": 541.8547474112172,
+      "shear_parallel": 70.31527127726817,
+      "compression_transverse": 11.145060193146936,
+      "tension_transverse_unrated": 11.145060193146847
+    },
+    {
+      "tension_zz": 543.2211807395976,
+      "compression_zz": 543.2211807396055,
+      "shear_parallel": 70.31534984530113,
+      "compression_transverse": 11.153373214342222,
+      "tension_transverse_unrated": 11.15337321434212
+    }
+  ],
+  "references_psi": {
+    "tension_zz": 625.0,
+    "compression_zz": 1100.0,
+    "shear_parallel": 160.0,
+    "compression_transverse": 425.0
+  },
+  "within_references": true,
+  "stamp": "62ad64b725fc25f35f9f400eb41716e7747222d095c51b4cff9851d2bb10dd4e",
+  "beam_cells": 786432,
+  "beam_nodes": 821601,
+  "floor_psi": 3.0,
+  "limit_pct": 2.0,
+  "samples_per_component": 1090781184,
+  "failed_cells": 0,
+  "passed": true,
+  "tension": {
+    "coarse_psi": 532.5310235812157,
+    "fine_psi": 534.2454023612307,
+    "passed": true,
+    "below_floor": 569778564,
+    "eligible": 521002620,
+    "failed": 0,
+    "failed_cells": 0,
+    "max_pct": 0.3219303109302532,
+    "element": 982848,
+    "xyz": [
+      3.8875,
+      8.0,
+      0.0
+    ]
+  },
+  "compression": {
+    "coarse_psi": 532.5310235812226,
+    "fine_psi": 534.2454023612381,
+    "passed": true,
+    "below_floor": 569778564,
+    "eligible": 521002620,
+    "failed": 0,
+    "failed_cells": 0,
+    "max_pct": 0.3219303109303344,
+    "element": 952368,
+    "xyz": [
+      3.8875,
+      0.0,
+      0.0
+    ]
+  },
+  "shear": {
+    "coarse_psi": 2.9904849847191364,
+    "fine_psi": 3.0214038107101397,
+    "passed": true,
+    "below_floor": 19897836,
+    "eligible": 1070883348,
+    "failed": 0,
+    "failed_cells": 0,
+    "max_pct": 1.0339067458620677,
+    "element": 522048,
+    "xyz": [
+      2.0,
+      7.975,
+      0.0625
+    ]
+  },
+  "sha256": {
+    ".npz": "8c4a68aca2b9df621d9732c4faaeae82b4ad8bef232c0b0c21c8e2e14a3214e6",
+    ".csv": "3df1f0b6b3b2907f7ceca394d2752876b485dbdddb2055f9ec3e6a927aef0b47"
+  }
+}
+D2_D3 QoI pass True outside shear failures 0 patch max % 0.6614763670762324 within stress references True
+D2->D3 {'samples_per_component': 1090781184, 'rechecked_locations': 4, 'shifted_eligibility_changes': 0, 'shifted_failure_changes': 0, 'tiny_positive_coarse_to_eligible': 0, 'exact_zero_to_eligible': 0, 'material_peaks_near_limit': 0}
+{'tension': 0.3219303109302532, 'compression': 0.3219303109303344, 'shear': 1.0339067458620677}
+Failed cells 0, material True
+Three-density project screen PASS
+Study PASS
+Share <USER_HOME>\repos\2026_12_22_1_PyHermiteStructural\HermiteHex64_Glenn\redwood_1500\results\round3-d1wi4b7x\summary.txt
+PS <USER_HOME>\repos\2026_12_22_1_PyHermiteStructural\HermiteHex64_Glenn>

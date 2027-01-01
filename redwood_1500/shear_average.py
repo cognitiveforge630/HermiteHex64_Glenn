@@ -1,0 +1,172 @@
+# redwood_1500/shear_average.py
+"""Supplementary D1-volume mean absolute shear. Never changes pointwise status."""
+
+import numpy as np
+from compare import load, local, operator, screen, LIMIT, compare
+from mesh import RESULTS, parents, require, read
+from threadpoolctl import threadpool_limits
+
+
+def means(mesh, field, order):
+    # Integrate the magnitude before averaging so opposite signs cannot cancel.
+    x, w = np.polynomial.legendre.leggauss(order)
+    pts = np.indices((order,) * 3).reshape(3, -1).T
+    weights = w[pts].prod(axis=1) / 8
+    out = np.full(len(mesh.cells), np.nan)
+    for h, group in mesh.groups:
+        ids = group[mesh.beam[group]]
+        if not len(ids):
+            continue
+        op = operator((x[pts] + 1) / 2, h)[:, 1::2].copy()
+        for start in range(0, len(ids), 1024):
+            batch = ids[start : start + 1024]
+            out[batch] = abs(local(mesh, field, batch) @ op) @ weights
+    require(np.isfinite(out[mesh.beam]).all(), "Incomplete integration")
+    return out
+
+
+import json
+import argparse
+from compare import pair_stamp, checks, POINTS, REFERENCES, study_status, validate_pair
+from hex64 import LOAD
+
+
+def in_patch(m, ids):
+    y, z = m.lo[ids, 1:].T
+    dy, dz = m.h[ids, 1:].T
+    return (z >= 0) & (z + dz <= 0.5) & ((y + dy <= 0.25) | (y >= 7.75))
+
+
+def volume_means(base, level):
+    m, v = load(level)
+    ids = np.flatnonzero(m.beam)
+    parent = ids if level == 1 else parents(base, m)[1]
+    volume = m.h[ids].prod(axis=1)
+    patch = in_patch(m, ids)
+    require(
+        np.array_equal(patch, in_patch(base, parent)), "Patch crosses parent boundary"
+    )
+    cells = np.flatnonzero(base.beam)
+    weights = np.bincount(parent, volume, minlength=len(base.cells))[cells]
+    np.testing.assert_allclose(weights, base.h[cells].prod(axis=1), rtol=1e-12, atol=0)
+    result = (
+        np.bincount(parent, volume * means(m, v, 6)[ids], minlength=len(base.cells))[
+            cells
+        ]
+        / weights
+    )
+    return result
+
+
+def strict_pass(report):
+    return (report["passed"] is True and report["failed_cells"] == 0
+            and all(report[key]["passed"] is True and report[key]["failed"] == 0
+                    for key in ("tension", "compression", "shear")))
+
+
+def assess(level, output=None, *, workers=0):
+    if output is None:
+        with checks.publication(RESULTS, [level]) as stage:
+            return assess(level, stage, workers=workers)
+    report = compare(level, output, workers=workers) if workers else compare(level, output)
+    prefix = output / report["pair"]
+    base = read(1)
+    m = read(level)
+    with np.load(prefix.with_suffix(".npz")) as data:
+        require(data["stamp"] == pair_stamp(level), "Comparison changed")
+        ids = data["ids"]
+        failures = data["worst"][:, 2] > LIMIT
+        outside = int((failures & ~in_patch(m, ids)).sum())
+    cells = np.flatnonzero(base.beam)
+    region = in_patch(base, cells)
+    a, b = [volume_means(base, i) for i in (level - 1, level)]
+    eligible, pct = screen(a, b)
+    np.savetxt(
+        str(prefix) + "_shear_average.csv",
+        np.c_[cells, base.lo[cells], region, a, b, eligible, pct],
+        delimiter=",",
+        fmt="%.14g",
+        header="D1_id,x,y,z,patch,old_mean_abs_psi,new_mean_abs_psi,eligible,pct",
+        comments="",
+    )
+    passed = strict_pass(report)
+    maximum = float(pct[region].max()) if region.any() else None
+    report.update(
+        load_lbf=LOAD,
+        outside_shear_failures=outside,
+        used_patch_average=False,
+        patch_eligible=int(eligible[region].sum()),
+        patch_max_pct="infinite" if maximum == np.inf else maximum,
+        qoi_pass=passed,
+    )
+    require(report["stamp"] == pair_stamp(level), "State changed")
+    prefix.with_suffix(".json").write_text(
+        json.dumps(report, indent=2, allow_nan=False)
+    )
+    print(
+        report["pair"],
+        "QoI pass",
+        passed,
+        "outside shear failures",
+        outside,
+        "patch max %",
+        report["patch_max_pct"],
+        "within stress references",
+        report["within_references"],
+    )
+
+
+def finish(output=None):
+    if output is None:
+        try:
+            with checks.publication(RESULTS, []) as stage:
+                status = finish(stage)
+        except Exception:
+            # A direct revalidation found invalid evidence. Preserve the old summary.
+            prior = RESULTS / "study.json"
+            if prior.exists():
+                from uuid import uuid4
+                prior.replace(RESULTS / f"study.invalid-{uuid4().hex}.json")
+            raise
+        if status != "PASS":
+            raise SystemExit(2)
+        return status
+    # Revalidate the fields themselves, including the first pair on a D3-only run.
+    for level in (1, 2, 3):
+        load(level)
+    pairs = []
+    for i in (2, 3):
+        name = f"D{i - 1}_D{i}.json"
+        source = output if (output / name).exists() else RESULTS
+        r = json.loads((source / name).read_text())
+        require(r["stamp"] == pair_stamp(i) and r["load_lbf"] == LOAD, "Stale results")
+        require(r["pair"] == f"D{i-1}_D{i}", "Wrong comparison pair")
+        r["qoi_pass"] = validate_pair(
+            source, i, r, read(i), pair_stamp(i), POINTS, REFERENCES
+        )
+        pairs.append(r)
+    require(all(r["stamp"] == pair_stamp(i) for i, r in enumerate(pairs, 2)),
+            "Inputs changed during final verification")
+    status = study_status(pairs)
+    (output / "study.json").write_text(
+        json.dumps(dict(status=status, pairs=pairs), indent=2)
+    )
+    print("Three-density project screen", status)
+    return status
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--pair", type=int, choices=[2, 3])
+    mode.add_argument("--refresh", action="store_true",
+                      help="Recompute and publish both pairs together from verified checkpoints")
+    parser.add_argument("--workers", type=int, choices=range(23), default=0)
+    args = parser.parse_args()
+    levels = [2, 3] if args.refresh else [args.pair]
+    with checks.publication(RESULTS, levels) as output, threadpool_limits(6):
+        for level in levels:
+            assess(level, output, workers=args.workers)
+        status = finish(output) if 3 in levels else None
+    if status == "FAIL":
+        raise SystemExit(2)

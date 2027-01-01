@@ -1,0 +1,314 @@
+PS <USER_HOME>\repos\2026_12_22_1_PyHermiteStructural\HermiteHex64_Glenn> .\redwood_1500\run_round5.ps1 -BenchmarkOnly
+Round 5 active. Prior sources preserved with .round4 suffix.
+Sample only, 4096 D2 cells per trial. Excludes setup and I/O.
+Dense 6 BLAS threads: 412 cells/s
+Tensor 4 workers: 1105 cells/s, 2.68x, masks match
+Tensor 6 workers: 1458 cells/s, 3.54x, masks match
+Tensor 8 workers: 1191 cells/s, 2.89x, masks match
+Tensor 12 workers: 720 cells/s, 1.74x, masks match
+Tensor 16 workers: 610 cells/s, 1.48x, masks match
+Tensor 22 workers: 466 cells/s, 1.13x, masks match
+Fastest tested tensor worker count 6
+PS <USER_HOME>\repos\2026_12_22_1_PyHermiteStructural\HermiteHex64_Glenn> .\redwood_1500\run_round5.ps1 -Workers 6 -Replay
+Round 5 already active
+................                                                                                                                                     [100%]
+==================================================================== warnings summary =====================================================================
+test_hex64.py: 24 warnings
+  <USER_HOME>\AppData\Local\Python\pythoncore-3.14-64\Lib\site-packages\vtkmodules\util\numpy_support.py:244: DeprecationWarning: Setting the shape on a NumPy array has been deprecated in NumPy 2.5.
+  As an alternative, you can create a new view using np.reshape (with copy=False if needed).
+    result.shape = shape
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+16 passed, 24 warnings in 114.26s (0:01:54)
+<USER_HOME>\repos\2026_12_22_1_PyHermiteStructural\HermiteHex64_Glenn_Outputs\baseline\yz_refined threads 12
+D 1
+15,360 Hex64 | 438,925 supports | 9,136,750 free DOFs | one full vector 0.08 GiB
+D 2
+122,880 Hex64 | 3,413,977 supports | 71,038,534 free DOFs | one full vector 0.61 GiB
+D 3
+983,040 Hex64 | 26,925,745 supports | 560,165,494 free DOFs | one full vector 4.81 GiB
+D1 to D2: 8,192/98,304 cells, 1088 cells/s, estimated 1.4 min left in stress loop
+D1 to D2: 16,384/98,304 cells, 1213 cells/s, estimated 1.1 min left in stress loop
+D1 to D2: 24,576/98,304 cells, 1348 cells/s, estimated 0.9 min left in stress loop
+D1 to D2: 32,768/98,304 cells, 1337 cells/s, estimated 0.8 min left in stress loop
+D1 to D2: 40,960/98,304 cells, 1320 cells/s, estimated 0.7 min left in stress loop
+D1 to D2: 49,152/98,304 cells, 1366 cells/s, estimated 0.6 min left in stress loop
+D1 to D2: 57,344/98,304 cells, 1367 cells/s, estimated 0.5 min left in stress loop
+D1 to D2: 65,536/98,304 cells, 1364 cells/s, estimated 0.4 min left in stress loop
+D1 to D2: 73,728/98,304 cells, 1366 cells/s, estimated 0.3 min left in stress loop
+D1 to D2: 81,920/98,304 cells, 1356 cells/s, estimated 0.2 min left in stress loop
+D1 to D2: 90,112/98,304 cells, 1354 cells/s, estimated 0.1 min left in stress loop
+D1 to D2: 98,304/98,304 cells, 1365 cells/s, estimated 0.0 min left in stress loop
+{
+  "pair": "D1_D2",
+  "tensor_workers": 6,
+  "sampled_psi": [
+    {
+      "tension_zz": 539.2088132658469,
+      "compression_zz": 539.2088132658538,
+      "shear_parallel": 70.31485469854819,
+      "compression_transverse": 11.13362025115962,
+      "tension_transverse_unrated": 11.133620251159517
+    },
+    {
+      "tension_zz": 541.853797526037,
+      "compression_zz": 541.8537975260449,
+      "shear_parallel": 70.31525677603122,
+      "compression_transverse": 11.144926892178317,
+      "tension_transverse_unrated": 11.144926892178212
+    }
+  ],
+  "references_psi": {
+    "tension_zz": 625.0,
+    "compression_zz": 1100.0,
+    "shear_parallel": 160.0,
+    "compression_transverse": 425.0
+  },
+  "within_references": true,
+  "stamp": "9e53b70d263b41728e50afeacc17f2a1c2fa02ff1d4244e84088c406de1e3bd1",
+  "beam_cells": 98304,
+  "beam_nodes": 107185,
+  "floor_psi": 3.0,
+  "limit_pct": 2.0,
+  "samples_per_component": 136347648,
+  "eligibility_sha256": "25283e2407f6a0a00a632e5f5b8b62edbd2711b0a5831f89dd242188087dbb13",
+  "failed_cells": 0,
+  "passed": true,
+  "tension": {
+    "coarse_psi": 526.757315005628,
+    "fine_psi": 530.0931857754497,
+    "passed": true,
+    "below_floor": 71229232,
+    "eligible": 65118416,
+    "failed": 0,
+    "failed_cells": 0,
+    "max_pct": 0.6332841851063855,
+    "element": 7584,
+    "xyz": [
+      0.08333333333333333,
+      8.0,
+      0.0
+    ]
+  },
+  "compression": {
+    "coarse_psi": 526.7573150056342,
+    "fine_psi": 530.0931857754565,
+    "passed": true,
+    "below_floor": 71229232,
+    "eligible": 65118416,
+    "failed": 0,
+    "failed_cells": 0,
+    "max_pct": 0.6332841851065076,
+    "element": 24,
+    "xyz": [
+      0.08333333333333333,
+      0.0,
+      0.0
+    ]
+  },
+  "shear": {
+    "coarse_psi": 3.9098200619592536,
+    "fine_psi": 3.9852674396074885,
+    "passed": true,
+    "below_floor": 2406868,
+    "eligible": 133940780,
+    "failed": 0,
+    "failed_cells": 0,
+    "max_pct": 1.9296892555824536,
+    "element": 53785,
+    "xyz": [
+      2.0,
+      0.037500000000000006,
+      0.175
+    ]
+  },
+  "sha256": {
+    ".npz": "6a1247e71c981ebc14a85293eba6910c34e204f8fd38d44a4cd6b793f603e7a8",
+    ".csv": "3df1f0b6b3b2907f7ceca394d2752876b485dbdddb2055f9ec3e6a927aef0b47"
+  }
+}
+D1_D2 QoI pass True outside shear failures 0 patch max % 1.2898940058940118 within stress references True
+D2 to D3: 8,192/786,432 cells, 1196 cells/s, estimated 10.8 min left in stress loop
+D2 to D3: 16,384/786,432 cells, 1381 cells/s, estimated 9.3 min left in stress loop
+D2 to D3: 24,576/786,432 cells, 1469 cells/s, estimated 8.6 min left in stress loop
+D2 to D3: 32,768/786,432 cells, 1482 cells/s, estimated 8.5 min left in stress loop
+D2 to D3: 40,960/786,432 cells, 1465 cells/s, estimated 8.5 min left in stress loop
+D2 to D3: 49,152/786,432 cells, 1481 cells/s, estimated 8.3 min left in stress loop
+D2 to D3: 57,344/786,432 cells, 1477 cells/s, estimated 8.2 min left in stress loop
+D2 to D3: 65,536/786,432 cells, 1498 cells/s, estimated 8.0 min left in stress loop
+D2 to D3: 73,728/786,432 cells, 1499 cells/s, estimated 7.9 min left in stress loop
+D2 to D3: 81,920/786,432 cells, 1497 cells/s, estimated 7.8 min left in stress loop
+D2 to D3: 90,112/786,432 cells, 1506 cells/s, estimated 7.7 min left in stress loop
+D2 to D3: 98,304/786,432 cells, 1507 cells/s, estimated 7.6 min left in stress loop
+D2 to D3: 106,496/786,432 cells, 1487 cells/s, estimated 7.6 min left in stress loop
+D2 to D3: 114,688/786,432 cells, 1502 cells/s, estimated 7.5 min left in stress loop
+D2 to D3: 122,880/786,432 cells, 1516 cells/s, estimated 7.3 min left in stress loop
+D2 to D3: 131,072/786,432 cells, 1520 cells/s, estimated 7.2 min left in stress loop
+D2 to D3: 139,264/786,432 cells, 1528 cells/s, estimated 7.1 min left in stress loop
+D2 to D3: 147,456/786,432 cells, 1529 cells/s, estimated 7.0 min left in stress loop
+D2 to D3: 155,648/786,432 cells, 1536 cells/s, estimated 6.8 min left in stress loop
+D2 to D3: 163,840/786,432 cells, 1543 cells/s, estimated 6.7 min left in stress loop
+D2 to D3: 172,032/786,432 cells, 1547 cells/s, estimated 6.6 min left in stress loop
+D2 to D3: 180,224/786,432 cells, 1549 cells/s, estimated 6.5 min left in stress loop
+D2 to D3: 188,416/786,432 cells, 1552 cells/s, estimated 6.4 min left in stress loop
+D2 to D3: 196,608/786,432 cells, 1554 cells/s, estimated 6.3 min left in stress loop
+D2 to D3: 204,800/786,432 cells, 1541 cells/s, estimated 6.3 min left in stress loop
+D2 to D3: 212,992/786,432 cells, 1543 cells/s, estimated 6.2 min left in stress loop
+D2 to D3: 221,184/786,432 cells, 1541 cells/s, estimated 6.1 min left in stress loop
+D2 to D3: 229,376/786,432 cells, 1538 cells/s, estimated 6.0 min left in stress loop
+D2 to D3: 237,568/786,432 cells, 1540 cells/s, estimated 5.9 min left in stress loop
+D2 to D3: 245,760/786,432 cells, 1543 cells/s, estimated 5.8 min left in stress loop
+D2 to D3: 253,952/786,432 cells, 1542 cells/s, estimated 5.8 min left in stress loop
+D2 to D3: 262,144/786,432 cells, 1545 cells/s, estimated 5.7 min left in stress loop
+D2 to D3: 270,336/786,432 cells, 1549 cells/s, estimated 5.6 min left in stress loop
+D2 to D3: 278,528/786,432 cells, 1550 cells/s, estimated 5.5 min left in stress loop
+D2 to D3: 286,720/786,432 cells, 1554 cells/s, estimated 5.4 min left in stress loop
+D2 to D3: 294,912/786,432 cells, 1556 cells/s, estimated 5.3 min left in stress loop
+D2 to D3: 303,104/786,432 cells, 1547 cells/s, estimated 5.2 min left in stress loop
+D2 to D3: 311,296/786,432 cells, 1546 cells/s, estimated 5.1 min left in stress loop
+D2 to D3: 319,488/786,432 cells, 1549 cells/s, estimated 5.0 min left in stress loop
+D2 to D3: 327,680/786,432 cells, 1551 cells/s, estimated 4.9 min left in stress loop
+D2 to D3: 335,872/786,432 cells, 1553 cells/s, estimated 4.8 min left in stress loop
+D2 to D3: 344,064/786,432 cells, 1555 cells/s, estimated 4.7 min left in stress loop
+D2 to D3: 352,256/786,432 cells, 1556 cells/s, estimated 4.7 min left in stress loop
+D2 to D3: 360,448/786,432 cells, 1556 cells/s, estimated 4.6 min left in stress loop
+D2 to D3: 368,640/786,432 cells, 1557 cells/s, estimated 4.5 min left in stress loop
+D2 to D3: 376,832/786,432 cells, 1556 cells/s, estimated 4.4 min left in stress loop
+D2 to D3: 385,024/786,432 cells, 1558 cells/s, estimated 4.3 min left in stress loop
+D2 to D3: 393,216/786,432 cells, 1560 cells/s, estimated 4.2 min left in stress loop
+D2 to D3: 401,408/786,432 cells, 1556 cells/s, estimated 4.1 min left in stress loop
+D2 to D3: 409,600/786,432 cells, 1555 cells/s, estimated 4.0 min left in stress loop
+D2 to D3: 417,792/786,432 cells, 1556 cells/s, estimated 3.9 min left in stress loop
+D2 to D3: 425,984/786,432 cells, 1556 cells/s, estimated 3.9 min left in stress loop
+D2 to D3: 434,176/786,432 cells, 1557 cells/s, estimated 3.8 min left in stress loop
+D2 to D3: 442,368/786,432 cells, 1557 cells/s, estimated 3.7 min left in stress loop
+D2 to D3: 450,560/786,432 cells, 1558 cells/s, estimated 3.6 min left in stress loop
+D2 to D3: 458,752/786,432 cells, 1559 cells/s, estimated 3.5 min left in stress loop
+D2 to D3: 466,944/786,432 cells, 1561 cells/s, estimated 3.4 min left in stress loop
+D2 to D3: 475,136/786,432 cells, 1563 cells/s, estimated 3.3 min left in stress loop
+D2 to D3: 483,328/786,432 cells, 1564 cells/s, estimated 3.2 min left in stress loop
+D2 to D3: 491,520/786,432 cells, 1566 cells/s, estimated 3.1 min left in stress loop
+D2 to D3: 499,712/786,432 cells, 1562 cells/s, estimated 3.1 min left in stress loop
+D2 to D3: 507,904/786,432 cells, 1564 cells/s, estimated 3.0 min left in stress loop
+D2 to D3: 516,096/786,432 cells, 1565 cells/s, estimated 2.9 min left in stress loop
+D2 to D3: 524,288/786,432 cells, 1566 cells/s, estimated 2.8 min left in stress loop
+D2 to D3: 532,480/786,432 cells, 1567 cells/s, estimated 2.7 min left in stress loop
+D2 to D3: 540,672/786,432 cells, 1566 cells/s, estimated 2.6 min left in stress loop
+D2 to D3: 548,864/786,432 cells, 1567 cells/s, estimated 2.5 min left in stress loop
+D2 to D3: 557,056/786,432 cells, 1568 cells/s, estimated 2.4 min left in stress loop
+D2 to D3: 565,248/786,432 cells, 1567 cells/s, estimated 2.4 min left in stress loop
+D2 to D3: 573,440/786,432 cells, 1568 cells/s, estimated 2.3 min left in stress loop
+D2 to D3: 581,632/786,432 cells, 1569 cells/s, estimated 2.2 min left in stress loop
+D2 to D3: 589,824/786,432 cells, 1571 cells/s, estimated 2.1 min left in stress loop
+D2 to D3: 598,016/786,432 cells, 1567 cells/s, estimated 2.0 min left in stress loop
+D2 to D3: 606,208/786,432 cells, 1566 cells/s, estimated 1.9 min left in stress loop
+D2 to D3: 614,400/786,432 cells, 1568 cells/s, estimated 1.8 min left in stress loop
+D2 to D3: 622,592/786,432 cells, 1568 cells/s, estimated 1.7 min left in stress loop
+D2 to D3: 630,784/786,432 cells, 1568 cells/s, estimated 1.7 min left in stress loop
+D2 to D3: 638,976/786,432 cells, 1569 cells/s, estimated 1.6 min left in stress loop
+D2 to D3: 647,168/786,432 cells, 1569 cells/s, estimated 1.5 min left in stress loop
+D2 to D3: 655,360/786,432 cells, 1569 cells/s, estimated 1.4 min left in stress loop
+D2 to D3: 663,552/786,432 cells, 1569 cells/s, estimated 1.3 min left in stress loop
+D2 to D3: 671,744/786,432 cells, 1569 cells/s, estimated 1.2 min left in stress loop
+D2 to D3: 679,936/786,432 cells, 1568 cells/s, estimated 1.1 min left in stress loop
+D2 to D3: 688,128/786,432 cells, 1569 cells/s, estimated 1.0 min left in stress loop
+D2 to D3: 696,320/786,432 cells, 1567 cells/s, estimated 1.0 min left in stress loop
+D2 to D3: 704,512/786,432 cells, 1567 cells/s, estimated 0.9 min left in stress loop
+D2 to D3: 712,704/786,432 cells, 1568 cells/s, estimated 0.8 min left in stress loop
+D2 to D3: 720,896/786,432 cells, 1569 cells/s, estimated 0.7 min left in stress loop
+D2 to D3: 729,088/786,432 cells, 1568 cells/s, estimated 0.6 min left in stress loop
+D2 to D3: 737,280/786,432 cells, 1568 cells/s, estimated 0.5 min left in stress loop
+D2 to D3: 745,472/786,432 cells, 1569 cells/s, estimated 0.4 min left in stress loop
+D2 to D3: 753,664/786,432 cells, 1570 cells/s, estimated 0.3 min left in stress loop
+D2 to D3: 761,856/786,432 cells, 1571 cells/s, estimated 0.3 min left in stress loop
+D2 to D3: 770,048/786,432 cells, 1571 cells/s, estimated 0.2 min left in stress loop
+D2 to D3: 778,240/786,432 cells, 1572 cells/s, estimated 0.1 min left in stress loop
+D2 to D3: 786,432/786,432 cells, 1573 cells/s, estimated 0.0 min left in stress loop
+{
+  "pair": "D2_D3",
+  "tensor_workers": 6,
+  "sampled_psi": [
+    {
+      "tension_zz": 541.8547474112098,
+      "compression_zz": 541.8547474112175,
+      "shear_parallel": 70.3152712772684,
+      "compression_transverse": 11.14506019314694,
+      "tension_transverse_unrated": 11.145060193146843
+    },
+    {
+      "tension_zz": 543.2211807395977,
+      "compression_zz": 543.2211807396058,
+      "shear_parallel": 70.31534984530126,
+      "compression_transverse": 11.153373214342226,
+      "tension_transverse_unrated": 11.153373214342121
+    }
+  ],
+  "references_psi": {
+    "tension_zz": 625.0,
+    "compression_zz": 1100.0,
+    "shear_parallel": 160.0,
+    "compression_transverse": 425.0
+  },
+  "within_references": true,
+  "stamp": "af3ebd1e57bb7b92f80fec8a6fb88a5a9d1959ed722bac81446d6a7dfb59d7f6",
+  "beam_cells": 786432,
+  "beam_nodes": 821601,
+  "floor_psi": 3.0,
+  "limit_pct": 2.0,
+  "samples_per_component": 1090781184,
+  "eligibility_sha256": "9324dda85adf1088fe62b5c438fd9aa137ce4910ff6dac90a40fadd70ddfda86",
+  "failed_cells": 0,
+  "passed": true,
+  "tension": {
+    "coarse_psi": 532.5310235812155,
+    "fine_psi": 534.245402361231,
+    "passed": true,
+    "below_floor": 569778564,
+    "eligible": 521002620,
+    "failed": 0,
+    "failed_cells": 0,
+    "max_pct": 0.3219303109303173,
+    "element": 982848,
+    "xyz": [
+      3.8875,
+      8.0,
+      0.0
+    ]
+  },
+  "compression": {
+    "coarse_psi": 532.5310235812224,
+    "fine_psi": 534.2454023612381,
+    "passed": true,
+    "below_floor": 569778564,
+    "eligible": 521002620,
+    "failed": 0,
+    "failed_cells": 0,
+    "max_pct": 0.3219303109303772,
+    "element": 952368,
+    "xyz": [
+      3.8875,
+      0.0,
+      0.0
+    ]
+  },
+  "shear": {
+    "coarse_psi": 2.990484984719179,
+    "fine_psi": 3.0214038107101455,
+    "passed": true,
+    "below_floor": 19897836,
+    "eligible": 1070883348,
+    "failed": 0,
+    "failed_cells": 0,
+    "max_pct": 1.0339067458608204,
+    "element": 522048,
+    "xyz": [
+      2.0,
+      7.975,
+      0.0625
+    ]
+  },
+  "sha256": {
+    ".npz": "06239d83f687fdd1c8ffe9d8e382a5f2028d116b6756ac52fd3fbce8ad56ad07",
+    ".csv": "3df1f0b6b3b2907f7ceca394d2752876b485dbdddb2055f9ec3e6a927aef0b47"
+  }
+}

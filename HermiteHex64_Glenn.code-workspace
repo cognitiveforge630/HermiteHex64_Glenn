@@ -1,0 +1,16 @@
+{
+  "folders": [
+    {
+      "path": "."
+    }
+  ],
+  "settings": {
+    "python.testing.pytestEnabled": true,
+    "search.exclude": {
+      "**/outputs/**": true
+    },
+    "files.watcherExclude": {
+      "**/outputs/**": true
+    }
+  }
+}
