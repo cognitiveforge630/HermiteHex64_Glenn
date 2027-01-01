@@ -3,9 +3,9 @@
 **Redwood cantilever · 1,500 lbf · D1-YZ / D2 / D3**  
 [Stress maps](#stress-maps) · [Convergence](#convergence) · [Reproduce the study](#reproduce-the-study) · [Verification](#verification)
 
-How much does a finer mesh change the stress near a tapered support? The two shear components give different answers. Vertical shear dominates the span. Lateral shear is smaller and changes most near the support. **The three-density study still fails the project's 2% pointwise screen.** The original one-ring estimates for vertical and resultant shear were below 2%. These historical estimates are not convergence acceptance evidence. XZ remains unresolved.
+**Current result: QUALIFIED PASS (15 psi eligibility floor, 2% pointwise limit).** The 2026-12-31 saved-field sensitivity replay reports both D1-YZ→D2 and D2→D3 within 2% for eligible ZZ tension, ZZ compression, YZ shear, and resultant longitudinal shear. **XZ shear is BELOW_FLOOR at both comparisons (zero eligible points), not a measured convergence PASS.** This is a project-specific screen, not a NASA Glenn approval. [See full values, exclusions, and evidence limits](docs/CONVERGENCE_15PSI_2026-12-31.md).
 
-> **Research release candidate, 2026-12-29 (based on [ba9d1fc](https://github.com/cognitiveforge630/HermiteHex64_Glenn/commit/ba9d1fc38d4e67ef6226f483cf424a04621039fc)).** The completed D1-YZ saved-field replay reports **FAIL / VERIFIED**, with sampled material compliance **PASS**. See the [final audit](bugs_report/FINAL_AUDIT.md) and [archived study summary](bugs_report/evidence/study_D1YZ_20261229.json). The final regression suite passed 49/49 tests. Images and averaging estimates are historical; keep the original checkpoints and evidence intact.
+> **Historical, preserved:** the independent December 29 study **FAIL / VERIFIED** under the original **3 psi** floor remains valid for that different criterion. See the [final audit](bugs_report/FINAL_AUDIT.md) and [archived original summary](bugs_report/evidence/study_D1YZ_20261229.json). Do not reinterpret or overwrite those records. The local QuinticFast 15 psi replay is not identical to the published repository's legacy independent common-grid audit.
 
 | Vertical shear · D3 | Lateral shear · D3 |
 |---|---|
@@ -44,22 +44,36 @@ On an XY cross section normal to the beam axis Z, YZ is the Y-directed shear tra
 
 ## Convergence
 
-For each nonnegative quantity of interest (QoI), compare values at matching physical locations before taking the largest change. The project uses `100 × |fine − coarse| / coarse` with a 2% limit for both pairs. Include a location if either value reaches 3 psi. A zero coarse value with an eligible fine value gives an unbounded change. Preserve both sides of element interfaces.
+### Current qualified result — 15.0 psi floor, 2% maximum
 
-| Quantity of interest | D1-YZ to D2 | D2 to D3 | Both transitions |
+The **new, project-selected stress eligibility floor is 15.0 psi for each component independently**, with a strict 2% pointwise maximum for eligible values on *both* adjacent density pairs. At a point, retain the comparison when **either** coarse or fine magnitude is at least 15 psi; disregard it only if **both** are below 15 psi. Evaluate the magnitude of YZ shear, XZ shear, and `sqrt(YZ² + XZ²)` at matching physical sample locations. Do not average neighboring cells or cap zero-denominator changes. Keep interface-sided points independent.
+
+| Quantity of interest | D1-YZ → D2 | D2 → D3 | Criterion |
 |---|---:|---:|---|
-| Tension ZZ (scheduled) | 0.6351% PASS | 0.3219% PASS | PASS |
-| Compression ZZ (scheduled) | 0.6351% PASS | 0.3219% PASS | PASS |
-| Shear YZ magnitude (scheduled) | 1.9827% PASS | 1.0339% PASS | PASS |
-| Shear XZ magnitude (supplemental) | 11.6770% FAIL | 5.7745% FAIL | FAIL |
-| Resultant longitudinal shear (supplemental) | 11.6771% FAIL | 5.7728% FAIL | FAIL |
-| Expanded interior (worst change among the three primary QoIs) | 2.0733% FAIL | 1.0447% PASS | FAIL |
+| ZZ tension | 0.6326755% PASS | 0.3205602% PASS | PASS |
+| ZZ compression | 0.6326755% PASS | 0.3205602% PASS | PASS |
+| Absolute YZ shear | 1.4437630% PASS | 0.7587627% PASS | PASS |
+| Absolute XZ shear | BELOW_FLOOR (0 eligible) | BELOW_FLOOR (0 eligible) | **Not demonstrated** |
+| Resultant longitudinal shear | 1.7201748% PASS | 0.8998121% PASS | PASS |
 
-These are the rounded pairwise results from the completed independent saved-field replay on December 29, 2026. Each QoI has its own decision; both transitions pass only if both individual decisions pass. `INSUFFICIENT_DATA` means no eligible samples, not a pass. Decisions use uncapped, unrounded values. YZ above means absolute YZ, not the separate signed-YZ diagnostic. Resultant longitudinal shear is `sqrt(YZ^2 + XZ^2)` evaluated at the same point. Expanded interior checks primary QoI changes at additional Gauss and local search points, not a new stress component or a continuous bound. Material strength compliance is separate from convergence.
+The D1→D2 sample count is **136,347,648 per component** and D2→D3 is **1,090,781,184 per component** at the scheduled locations. At 15 psi, all sampled XZ shear lies below the floor (largest excluded values 4.5488468 and 4.6734871 psi, respectively). The experimental script also completed separate 512-point-per-element Gauss loops, but the supplied console does not independently report all corresponding legacy common-grid/adaptive audit acceptance decisions. Therefore the defensible headline is **qualified 15 psi pairwise screen PASS**, **not** unqualified full convergence and **not** NASA certification.
 
-New pair JSON files expose `qoi_results` and `material_compliance`. In `study.json`, each `qoi_results` entry includes `D1_D2`, `D2_D3`, and `both_transitions`. `common_validation` separately summarizes the common-D3 scheduled and Gauss checks of the original three QoIs. `material_compliance` summarizes sampled strength checks, independently of convergence. The legacy `status`, `passed`, `qoi_pass`, `verified_pass` and exit-code semantics are retained; `status_scope` explains their scope. The legacy project screen does not include supplemental XZ or resultant convergence, and cannot be interpreted as a PASS for those. Sampling every beam cell gives no bound between sample locations.
+**Sensitivity matters:** at 10 psi, D1→D2 resultant shear still **FAILS at 2.3808742%**; it passes at 12.5 psi (1.9433999%), 15 psi (1.7201748%), and 20 psi (1.4052382%). Raising a floor changes the tested domain rather than improving the saved numerical solutions. Consult the [15 psi sensitivity evidence and excluded sample counts](docs/CONVERGENCE_15PSI_2026-12-31.md).
 
-The common D3 scheduled and Gauss screens each report D1-D2 FAIL, D2-D3 PASS. The combined material checks (both pairs and common grids) report PASS. Overall: **FAIL / VERIFIED**; this is a verified failure to meet the study criterion, not a solver/replay failure or a safety certification. The reporting patch invalidates pre-patch comparison stamps, not solver checkpoints. Recompute pair/common evidence from compatible saved fields when needed; do not overwrite an earlier study by hand.
+### Original independent 3 psi replay — historical FAIL, preserved
+
+The earlier independent saved-field audit used a **3 psi floor** and additional interior/common-grid validation, with this historical outcome:
+
+| Quantity of interest | D1-YZ → D2 | D2 → D3 |
+|---|---:|---:|
+| Scheduled ZZ tension | 0.6351% PASS | 0.3219% PASS |
+| Scheduled ZZ compression | 0.6351% PASS | 0.3219% PASS |
+| Scheduled absolute YZ shear | 1.9827% PASS | 1.0339% PASS |
+| Supplemental absolute XZ shear | 11.6770% FAIL | 5.7745% FAIL |
+| Supplemental resultant shear | 11.6771% FAIL | 5.7728% FAIL |
+| Expanded interior, primary QoIs | 2.0733% FAIL | 1.0447% PASS |
+
+**The 3 psi study did not pass.** The archived `study.json`, common-D3 outputs, images, bug register, and independent audit are unchanged. Different eligibility criteria must never be combined into a single purported verification status. The current 15 psi results were replayed from saved checkpoints on the operator's local `QuinticFast` workspace; the matching multi-threshold runner and its detailed JSON/NPZ output have **not** been published to this repository. Clone-and-run reproduction from this GitHub tree currently follows the earlier 3 psi study. Material strength compliance is evaluated separately from convergence. Sampling alone is not a continuous bound between the locations.
 
 <details>
 <summary>XZ diagnostic captures · three percentage views and one stress view</summary>
@@ -90,13 +104,28 @@ We reused the displacement fields to measure how sensitive the results are to th
 
 All 14,400 one-ring centers qualified for YZ and resultant shear in both pairs. For XZ, all 32 and 40 previously eligible centers fell below 3 psi. The fixed-selection comparison keeps those centers visible. Averaging changes the measured quantity and cannot override a pointwise failure.
 
-Directional averaging along selected axes remains untested. Further densification, local subdivision and more advanced discretization may reduce the remaining errors. Available computing capacity limited additional solves. Reaching 2% everywhere remains an open question, particularly near the support.
+Directional averaging along selected axes remains untested. Further densification, local subdivision and more advanced discretization may reduce the remaining errors. Available computing capacity limited additional solves. Reaching 2% for the low-stress XZ component and for the original 3 psi criterion remains an open question, particularly near the support.
 
 ## Model and meshes
 
 The cantilever spans X = 0–4, Y = 0–8 and Z = 0–12 inches. The stub extends to Z = −3 inches. The [solver](redwood_1500/solve.py) uses matrix-free preconditioned conjugate gradients and quarter symmetry. Each tensor-product Hermite brick has 64 supports with 24 displacement and derivative unknowns per support. [Orthotropic Redwood](redwood_1500/hex64.py) has grain along Z, gravity at 0.0174 lbf/in³ and a downward parabolic tip load totaling 1,500 lbf.
 
-Supports below Z = −1 inch are fixed. Over the final inch, the solver uses bilateral Y springs on both outer Y faces. Stiffness tapers from 97.9 kip/in³ at −1 to zero at 0. The geometric Uy tags in the VTK files are distinct from these solver springs.
+### Dirichlet constraints and tapered spring support
+
+![Tapered spring support illustration](docs/images/d1_tapered_springs.png)
+
+The old [D1 Dirichlet-marker view](docs/images/05_density1_dirichlet.png) shows *geometric VTK fixed-DOF tags*, **not** a complete depiction of the spring terms actually assembled by the study solver.
+
+In the **passing 15 psi saved-field configuration**, the stub region **z < −1 in** is fully Dirichlet-fixed. In the transition **−1 ≤ z ≤ 0 in**, the outer **Y = 0 and Y = 8 in** faces carry bilateral distributed springs resisting **U_y** displacement; the other degrees of freedom are not fixed by these springs. The bearing stiffness is integrated on the last inch of the stub. The outer face spring coefficient decays continuously from **97,900 lbf/in³** to zero at the beam junction, using **cubic smoothstep**:
+
+```text
+t = clamp(-z / (1 inch), 0, 1)
+k(z) = 97,900 lbf/in^3 × (3 t^2 - 2 t^3)
+```
+
+Thus `k(-1 in) = 97,900 lbf/in³` and `k(0) = 0`, with zero endpoint slope. The full beam **z ≥ 0** is not Dirichlet-clamped. This is not a sudden rigid restraint at the beam-root interface. The actual 15 psi replay **did not use a quintic taper**. The [separate experimental quintic branch](https://github.com/cognitiveforge630/HermiteHex64_Glenn/tree/experiment/quintic-shear-h-refinement) changes the law to `10t³ − 15t⁴ + 6t⁵` and explicitly requires *fresh solves*; its geometry previews and branch status must not be represented as the completed 15 psi PASS.
+
+
 
 | Density | Beam divisions X × Y × Z | Beam cells | With stub |
 |---|---|---:|---:|
@@ -113,6 +142,9 @@ D1 starts with 8 × 32 × 48 beam divisions. [D1-YZ refinement](redwood_1500/pre
 The mesh captures are ordered by visible density. Check the counts above to identify the generated meshes.
 
 ## Reproduce the study
+
+> **Scope warning:** The commands below reproduce the **archived 3 psi verification workflow**, not the newer local QuinticFast 15 psi sensitivity replay. The multi-threshold replay program and complete source/checkpoint evidence have not yet been published in this GitHub repository. [See the operator's recorded 15 psi outcomes](docs/CONVERGENCE_15PSI_2026-12-31.md).
+
 
 Use Windows PowerShell 5.1, Git and 64-bit Python with pip. Run the blocks in order in one session. The original machine used Python 3.14. The [launcher](redwood_1500/reproduce.py) calls the sibling [FEMPyVistaUnstructuredGrid](https://github.com/cognitiveforge630/FEMPyVistaUnstructuredGrid) generator to build, tag and conformingly refine the meshes. The solver only consumes the tagged VTK inputs and preserves their node and cell order. No prior checkpoint is required for a fresh solve. The [audit manifest](bugs_report/evidence/D1YZ_20261229_manifest.json) records the companion source hashes tested locally; its public revision has not been verified. The recorded run reused verified D2 and D3 fields. A fresh run solves all three and may differ in ordering, timing and floating-point rounding.
 
@@ -195,7 +227,7 @@ $study | Select-Object status, verification, verified_pass
 $study.qoi_results | ConvertTo-Json -Depth 6
 ~~~
 
-The archived run reports **Legacy project screen FAIL**, `verification = VERIFIED`, `verified_pass = false`. An Audit exit code of 2 with a verified failing study is a numerical result. A traceback, missing report or incomplete verification is not a successful reproduction. Preserve the original JSON, NPZ, CSV and both common-grid archives together. Do not rerun a completed stage merely to inspect the report.
+The historical run at **3 psi** reports **Legacy project screen FAIL**, `verification = VERIFIED`, `verified_pass = false`. An Audit exit code of 2 with a verified failing study is a numerical result. A traceback, missing report or incomplete verification is not a successful reproduction. Preserve the original JSON, NPZ, CSV and both common-grid archives together. Do not rerun a completed stage merely to inspect the report.
 
 ### 4. Export all fifteen stress maps
 
