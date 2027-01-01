@@ -9,7 +9,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parent
 STUDY = ROOT / "redwood_1500"
-GENERATOR = "2a890218894ff4e08fa4f070bd803156dc95614a"
+GENERATOR = "ecf9242107489ae5ee72fb08c0f7cc43a738ef90"
 REFERENCE = ROOT / "docs/evidence/regularization_17psi_zero_floor_compact.json"
 CELLS = {"D1_D2": 98304, "D2_D3": 786432}
 POINTS = {"scheduled": 1387, "gauss": 512}
@@ -67,11 +67,15 @@ def generator(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("stage", choices=["plan", "run", "resume", "replay", "maps", "xy"])
+    parser.add_argument("stage", choices=["meshes", "plan", "run", "resume", "replay", "xy"])
     parser.add_argument("--workers", type=int, choices=range(1, 23), default=6)
     parser.add_argument("--threads", type=int, default=8)
-    parser.add_argument("--root", type=Path, default=ROOT / "outputs/regularized")
+    parser.add_argument("--through", type=int, choices=(1,2,3), default=3, help="meshes only: final density")
+    parser.add_argument("--mesh-numba", action="store_true", help="opt in to parallel winding indices")
+    parser.add_argument("--root", type=Path, default=ROOT / "outputs/regularized_mesh_perf")
     args = parser.parse_args()
+    if args.through != 3 and args.stage != "meshes":
+        parser.error("--through is only supported with meshes")
     if args.threads < 1:
         parser.error("Positive thread count required")
     root = args.root.resolve()
@@ -81,6 +85,9 @@ def main():
     os.environ.update(FEM_MICROMESH_ROOT=str(meshes), FEM_HEX64_OUTPUT_ROOT=str(output),
                       FEM_MICROMESH_GENERATOR_ROOT=str(companion), HEX64_MESH="refined",
                       HEX64_NESTED="1")
+    os.environ["FEM_MESH_NUMBA"] = "1" if args.mesh_numba else "0"
+    if args.mesh_numba:
+        os.environ["NUMBA_NUM_THREADS"] = str(args.threads)
     sys.path[:0] = [str(STUDY), str(ROOT / "experiments/quintic_regularization")]
     import hex64
     import regularization_expanded as diagnostic
@@ -91,18 +98,15 @@ def main():
     def driver(*args):
         subprocess.run([sys.executable, "-u", str(STUDY / "reproduce.py"), *args],
                        cwd=ROOT, check=True)
-    if args.stage == "maps":
-        for level in (1, 2, 3):
-            subprocess.run([sys.executable, "-u", str(STUDY / "view_psi_all.py"),
-                            "--level", str(level), "--save"], cwd=ROOT, check=True)
-        return
     if args.stage == "xy":
         subprocess.run([sys.executable, "-u", str(STUDY / "export_xy_shear.py"),
                         "--interactive", "--level", "3", "--workers", str(args.workers)], check=True)
         return
-    if args.stage in ("plan", "run"):
+    if args.stage in ("meshes", "plan", "run"):
         generator(companion)
-        driver("meshes")
+        driver("meshes", "--through", str(args.through))
+    if args.stage == "meshes":
+        return
     if args.stage == "plan":
         driver("solve")
         return
