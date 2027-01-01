@@ -1,5 +1,7 @@
 # Verification record — 2026-12-27
 
+The [December 29 final audit](FINAL_AUDIT.md) supersedes the historical verification status below for the current local release candidate.
+
 ## Audit sequence
 
 | Round | Evidence | Outcome |

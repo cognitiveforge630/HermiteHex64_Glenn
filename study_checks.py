@@ -146,7 +146,7 @@ def verify_equilibrium(v, system, *, scaled=False):
 
 def pair_names(level):
     pair = f"D{level-1}_D{level}"
-    names = ["study.json", "common_d3.gz", "report.json", pair + ".json", pair + ".npz",
+    names = ["study.json", "common_d3.gz", "common_gauss.gz", "report.json", pair + ".json", pair + ".npz",
              pair + ".csv", pair + "_shear_average.csv"]
     names.extend(f"{pair}_{field}.png" for field in ("tension", "compression", "shear"))
     if level == 2:
@@ -168,7 +168,7 @@ def invalidate_checkpoint(root, level):
     if level == 1:
         for suffix in (".json", "_shear_average.csv"):
             (root / ("D2_D3" + suffix)).unlink(missing_ok=True)
-    for field in ("von_mises", "compression", "tension", "shear"):
+    for field in ("von_mises", "compression", "tension", "shear", "shear_yz", "shear_xz"):
         (root / f"D{level}_{field}_psi.png").unlink(missing_ok=True)
 
 
@@ -363,7 +363,7 @@ def publication(root, levels, *, checkpoint=None):
             if checkpoint == 1:
                 names.update(("D2_D3.json", "D2_D3_shear_average.csv"))
             names.update(f"D{checkpoint}_{field}_psi.png"
-                         for field in ("von_mises", "compression", "tension", "shear"))
+                         for field in ("von_mises", "compression", "tension", "shear", "shear_yz", "shear_xz"))
         for level in levels:
             names.update(pair_names(level))
         names.update(p.name for p in ready)

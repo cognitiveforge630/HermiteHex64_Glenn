@@ -257,7 +257,13 @@ def test_three_level_report(tmp_path, monkeypatch):
     sa.finish()
     r = json.loads((tmp_path / "study.json").read_text())
     assert r["status"] == "PASS"
+    from qoi_reporting import LABELS, study_fields, validate_fields
+    assert set(r["qoi_results"]) == set(LABELS)
+    validate_fields(r, study_fields(r["pairs"], r["common_d3"]))
+    assert r["qoi_results"]["tension_zz"]["both_transitions"] == "PASS"
+    assert r["material_compliance"]["status"] == "PASS"
     for pair in r["pairs"]:
+        assert pair["qoi_results"]["shear_yz"]["status"] == "PASS"
         np.testing.assert_allclose(
             pair["sampled_psi"][1]["shear_parallel"], np.hypot(0.0002 * D[4, 4], 0.000025 * D[5, 5])
         )
@@ -386,10 +392,13 @@ def test_both_material_screens_required():
              for name in ("D1_D2", "D2_D3")]
     for pair in pairs:
         pair.update({k: {"eligible": 1} for k in ("tension","compression","shear")})
-    assert study_status(pairs) == "PASS"
+    for invalid in (None, {}, {"status":"PENDING"}, {"status":"FAILED"}):
+        with pytest.raises(ValueError):
+            study_status(pairs,invalid)
+    assert study_status(pairs, {"status":"PASS"}) == "PASS"
     for pair in pairs:
         pair["within_references"] = False
-        assert study_status(pairs) == "FAIL"
+        assert study_status(pairs, {"status":"PASS"}) == "FAIL"
         pair["within_references"] = True
     with pytest.raises(ValueError):
         study_status(pairs[:1])

@@ -3,6 +3,11 @@ import argparse
 import json
 import os
 from pathlib import Path
+from time import perf_counter
+if __package__:
+    from .stage_progress import timed
+else:
+    from stage_progress import timed
 
 import numpy as np
 from threadpoolctl import threadpool_limits
@@ -24,6 +29,48 @@ def tally(a, b, decisions=None, *, details=False):
     return eligible.sum(1), pct > 2, pct.max(1)
 
 
+def accumulate_shear(totals, left, right, yz_mask):
+    """Independent reduction from reference stresses, including signed reversals."""
+    y,x = left[...,4],left[...,5]
+    v,u = right[...,4],right[...,5]
+    for key,a,b in (("signed_yz",y,v), ("absolute_xz",abs(x),abs(u)),
+                    ("resultant",np.hypot(y,x),np.hypot(v,u))):
+        mask = yz_mask if key == "signed_yz" else (a >= 3) | (b >= 3)
+        item = totals.setdefault(key, dict(eligible=0,failed=0,max_pct=0.))
+        if key == "signed_yz":
+            item["reversals"] = item.get("reversals",0) + int(
+                (mask & (((a<0)&(b>0)) | ((a>0)&(b<0)))).sum())
+        denom = abs(a[mask])
+        pct = np.divide(100*abs(b[mask]-a[mask]),denom,
+                        out=np.full_like(denom,np.inf),where=denom!=0)
+        item["eligible"] += int(mask.sum())
+        item["failed"] += int((pct>2).sum())
+        item["max_pct"] = max(item["max_pct"],float(pct.max(initial=0.)))
+
+
+def verify_shear(totals, saved):
+    if not isinstance(saved,dict) or saved.keys() != totals.keys():
+        raise ValueError("Missing supplemental shear")
+    for name,item in totals.items():
+        peak = item["max_pct"]
+        expected = dict(item,status="FAIL" if item["failed"] else
+                        "PASS" if item["eligible"] else "INSUFFICIENT_DATA")
+        actual = saved[name]
+        if not isinstance(actual,dict):
+            raise ValueError("Invalid supplemental shear")
+        observed = actual.get("max_pct")
+        if np.isfinite(peak):
+            if (type(observed) not in (int,float) or observed < 0 or
+                    not np.isclose(observed,peak,atol=1e-7,rtol=1e-9)
+                    or (observed > 2) != (peak > 2)):
+                raise ValueError("Supplemental shear maximum mismatch: "+name)
+            expected["max_pct"] = observed
+        else:
+            expected["max_pct"] = "infinite"
+        if actual != expected or any(type(actual[k]) is not type(v) for k,v in expected.items()):
+            raise ValueError("Supplemental shear mismatch: "+name)
+
+
 def replay(c, folder, level, quick):
     key = f"D{level-1}_D{level}"
     report = json.loads((folder / (key + ".json")).read_text())
@@ -33,11 +80,12 @@ def replay(c, folder, level, quick):
     coarse, u = c.load(level-1)
     fine, v = c.load(level)
     validator = getattr(c, "validate_pair", c.checks.validate_pair)
-    validator(folder, level, report, fine, stamp, c.POINTS, c.REFERENCES)
-    with np.load(folder / (key + ".npz")) as data:
-        ids, counts, bits, worst = (data[k] for k in ("ids", "counts", "failed_bits", "worst"))
-        where = data["where"]
-        flags = data["eligible_bits"] if "eligible_bits" in data else None
+    with timed(f"Audit | validating {key} and reading packed evidence"):
+        validator(folder, level, report, fine, stamp, c.POINTS, c.REFERENCES)
+        with np.load(folder / (key + ".npz")) as data:
+            ids, counts, bits, worst = (data[k] for k in ("ids", "counts", "failed_bits", "worst"))
+            where = data["where"]
+            flags = data["eligible_bits"] if "eligible_bits" in data else None
     # Locate by interior midpoint, independently of the production lower-corner search.
     mid = fine.lo[ids] + fine.h[ids]/2
     parents = coarse.lookup[tuple(np.searchsorted(x, t)-1 for x,t in zip(coarse.axes,mid.T))]
@@ -49,9 +97,12 @@ def replay(c, folder, level, quick):
     widths = np.c_[coarse.h[parents], fine.h[ids], fine.lo[ids]-coarse.lo[parents]]
     groups, inverse = np.unique(widths, axis=0, return_inverse=True)
     peaks = [{}, {}]
+    supplemental = {}
     winners = worst.argmax(axis=0)
     visits = np.zeros(len(ids), np.int32)
     checked = rechecks = mismatches = 0
+    started = perf_counter()
+    print(key, "independent dense replay", f"{len(ids):,} cells", flush=True)
     for g, row in enumerate(groups):
         h, k, d = row.reshape(3,3)
         if (d < 0).any() or (d+k > h).any():
@@ -66,8 +117,10 @@ def replay(c, folder, level, quick):
         for start in range(0, len(selection), 256):
             ix = selection[start:start+256]
             p, f = parents[ix], ids[ix]
+            stresses = []
             def values(m, field, cells, ref, side, geometry):
                 stress = c.checks.reference_stress(m, field, cells, ref)
+                stresses.append(stress)
                 return c.collect_peaks(m, field, cells, stress.copy(), peaks[side], stress, geometry)
             a = values(coarse, u, p, left, 0, (h,d,k))
             b = values(fine, v, f, right, 1, (k,np.zeros(3),k))
@@ -76,6 +129,8 @@ def replay(c, folder, level, quick):
                 a,b,lambda: c.local(coarse,u,p,centered=False),
                 lambda: c.local(fine,v,f,centered=False),h,k,d,c.POINTS,c.D,decisions)
             mask, pct = tally(a,b,decisions,details=True)
+            if not quick:
+                accumulate_shear(supplemental, *stresses, mask[...,2])
             eligible, failed, maximum = mask.sum(1), pct > 2, pct.max(1)
             rows, cols = np.arange(len(ix))[:,None], np.arange(3)
             chosen = (rows, where[ix], cols)
@@ -102,13 +157,16 @@ def replay(c, folder, level, quick):
             mismatches += int(bad.sum())
             np.add.at(visits, ix, 1)
             checked += len(ix)
-            if checked % 32768 == 0:
-                print(key, checked, "/", len(ids))
+            if checked % 8192 < len(ix) or checked == len(ids):
+                rate = checked/max(perf_counter()-started,1e-9)
+                print(f"{key} replay: {checked:,}/{len(ids):,} cells, {rate:.0f} cells/s, "
+                      f"estimated {(len(ids)-checked)/rate/60:.1f} min left in dense loop", flush=True)
         if quick:
             break
     if not quick and not (visits == 1).all():
         raise ValueError("Missing or repeated cell")
     if not quick:
+        verify_shear(supplemental, report.get("supplemental_shear"))
         extra = c.coverage_checks.interior(c,(coarse,u),(fine,v))
         if extra != report["interior"]:
             raise ValueError("Interior screen mismatch")
@@ -122,7 +180,9 @@ def replay(c, folder, level, quick):
         raise ValueError("Inputs changed")
     print(key, "SMOKE ONLY" if quick else "FULL", "samples/component", checked*1387,
           "precision rechecks", rechecks, "cell-component discrepancies", mismatches,
-          "reported pointwise pass", report["passed"])
+          "legacy primary pointwise pass", report["passed"])
+    if not quick and not mismatches:
+        c.qoi_reporting.print_pair(report)
     return mismatches
 
 

@@ -23,46 +23,50 @@ RECORD = 8 + 9 * BYTES
 MAX_ROWS = 200_000
 
 
-def failure_rows(bits, ids):
+def failure_rows(bits, ids, count=N):
     """Expand only cells with failure flags, preserving original cell and sample IDs."""
     selected = np.flatnonzero(bits.any(axis=(1, 2)))
     for start in range(0, len(selected), 256):
         rows = selected[start:start+256]
-        i, k, j = np.nonzero(np.unpackbits(bits[rows], axis=-1, count=N))
+        i, k, j = np.nonzero(np.unpackbits(bits[rows], axis=-1, count=count))
         yield from zip(ids[rows[i]].tolist(), j.tolist(), k.tolist())
 
 
-def common_failures(path, mesh, report):
+def common_failures(path, mesh, report, *, gauss=False):
     """Validate record identity, padding, counts and digest without replaying stress."""
     c.require(c.checks.file_hash(path) == report["sha256"], "Common evidence digest mismatch")
     c.require(report["components"] == list(c.FIELDS), "Wrong common components")
+    n = len(c.coverage_checks.GAUSS) if gauss else N
+    width = (n+7)//8
+    size = 8 + 9*width
+    padding = (1 << (8*width-n))-1
     seen = np.zeros(len(mesh.beam), bool)
     eligible = np.zeros(3, np.int64)
     failed = np.zeros((2, 3), np.int64)
     rows = []
     with gzip.open(path, "rb") as stream:
-        while raw := stream.read(RECORD * 4096):
-            c.require(len(raw) % RECORD == 0, "Incomplete common record")
-            data = np.frombuffer(raw, np.uint8).reshape(-1, RECORD)
+        while raw := stream.read(size * 4096):
+            c.require(len(raw) % size == 0, "Incomplete common record")
+            data = np.frombuffer(raw, np.uint8).reshape(-1, size)
             ids = data[:, :8].copy().view("<i8").ravel()
             c.require((ids >= 0).all() and (ids < len(seen)).all()
                       and len(np.unique(ids)) == len(ids), "Invalid common cell IDs")
             c.require(mesh.beam[ids].all() and not seen[ids].any(), "Duplicate or stub common ID")
             seen[ids] = True
-            masks = data[:, 8:].reshape(-1, 3, 3, BYTES)
-            c.require(not (masks[..., -1] & 31).any()
+            masks = data[:, 8:].reshape(-1, 3, 3, width)
+            c.require(not (masks[..., -1] & padding).any()
                       and not (masks[:, 1:] & ~masks[:, :1]).any(), "Invalid common masks")
             counts = np.bitwise_count(masks).sum(axis=(0, 3), dtype=np.int64)
             eligible += counts[0]
             failed += counts[1:]
             c.require(int(failed.sum()) <= MAX_ROWS, "Too many failures for a point diagnostic")
             for p in range(2):
-                rows.extend((p, cell, j, k) for cell, j, k in failure_rows(masks[:, p+1], ids))
+                rows.extend((p, cell, j, k) for cell, j, k in failure_rows(masks[:, p+1], ids, n))
     c.require(np.array_equal(seen, mesh.beam)
               and eligible.tolist() == report["eligible"]
               and failed.tolist() == report["failed"], "Common coverage/count mismatch")
-    status = "FAIL" if failed.any() else ("PASS" if eligible.all() else "INSUFFICIENT_DATA")
-    c.require(report["status"] == status, "Invalid common status")
+    status = "FAIL" if failed.any() or not report["within_references"] else ("PASS" if eligible.all() else "INSUFFICIENT_DATA")
+    c.require(report["status" if gauss else "scheduled_status"] == status, "Invalid common status")
     return rows
 
 
@@ -130,13 +134,15 @@ def candidate(mesh, fine, ids, halo=1):
                 note="Planning only; existing uniform 2x nested-mesh checks do not accept this candidate.")
 
 
-def explain(states, study, common, pair_rows):
+def explain(states, study, common, pair_rows, gauss=()):
     d1, d2, d3 = [s[0] for s in states]
     p12, p13, p23 = parent_map(d1,d2,2), parent_map(d1,d3,4), parent_map(d2,d3,2)
     # Group sample IDs by fine cell so that dense point operators stay small.
     requests = {}
     for pair, cell, j, k in common:
         requests.setdefault(("common", 3, cell), []).append((pair, j, k))
+    for pair, cell, j, k in gauss:
+        requests.setdefault(("gauss", 3, cell), []).append((pair, j, k))
     for level, cell, j, k in pair_rows:
         requests.setdefault(("scheduled", level, cell), []).append((level-2, j, k))
     records = []
@@ -154,17 +160,17 @@ def explain(states, study, common, pair_rows):
     for (kind, level, cell), jobs in requests.items():
         if level == 2:
             cells, levels = [int(p12[cell]), cell], [1,2]
-        elif kind == "common":
+        elif kind in ("common","gauss"):
             cells, levels = [int(p13[cell]), int(p23[cell]), cell], [1,2,3]
         else:
             cells, levels = [int(p23[cell]), cell], [2,3]
         indices = sorted({j for _,j,_ in jobs})
-        points = c.POINTS[indices]
-        s, eligible, pct, xyz = readings([states[i-1] for i in levels], cells, points, scheduled=True)
+        points = (c.coverage_checks.GAUSS if kind == "gauss" else c.POINTS)[indices]
+        s, eligible, pct, xyz = readings([states[i-1] for i in levels], cells, points, scheduled=kind != "gauss")
         lookup = {j:i for i,j in enumerate(indices)}
         for pair,j,k in jobs:
             i = lookup[j]
-            p = pair if kind == "common" else 0
+            p = pair if kind in ("common","gauss") else 0
             c.require(eligible[i,k] and pct[p,i,k] > c.LIMIT, "Stored failure did not reproduce")
             append_record(kind, level, cells, pair, j, k, points[i], xyz[i], s[:,i], pct[p,i,k], levels)
             if levels == [2,3]:
@@ -214,7 +220,9 @@ def run(out):
         common = common_failures(root / "common_d3.gz", states[-1][0], study["common_d3"])
         c.require(study["status"] == c.study_status(study["pairs"], study["common_d3"]),
                   "Contradictory study decision")
-        records = explain(states, study, common, pair_rows)
+        gauss = common_failures(root/"common_gauss.gz",states[-1][0],
+                                study["common_d3"]["gauss"],gauss=True)
+        records = explain(states, study, common, pair_rows, gauss)
         c.require(snapshot == (root / "study.json").read_bytes()
                   and stamps == [c.pair_stamp(i) for i in (2,3)], "Study changed during inspection")
         failed = [r for r in records if r["change_pct"] > c.LIMIT]

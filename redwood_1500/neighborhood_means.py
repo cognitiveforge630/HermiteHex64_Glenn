@@ -13,6 +13,41 @@ NAMES = ("abs_YZ", "abs_XZ", "resultant")
 ORDERS = (6, 8)
 
 
+def mean_bounds(c, y, x):
+    """Bound mean norms by the norm of the mean and mean Bernstein control norms."""
+    cy,cx = (c.integration.coefficients(s).reshape(len(s),-1) for s in (y,x))
+    my,mx = cy.mean(1),cx.mean(1)
+    lower = np.column_stack((abs(my),abs(mx),np.hypot(my,mx)))
+    upper = np.column_stack((abs(cy).mean(1),abs(cx).mean(1),np.hypot(cy,cx).mean(1)))
+    # Split cells with a possible sign change once along the most variable
+    # axis. Bernstein subdivision preserves the polynomial on both halves.
+    crossing = ((cy.min(1)<0) & (cy.max(1)>0)) | ((cx.min(1)<0) & (cx.max(1)>0))
+    for i in np.flatnonzero(crossing):
+        pair = np.stack((cy[i],cx[i])).reshape(2,8,8,8)
+        axis = 1 + np.argmax([abs(np.diff(pair,axis=d)).max() for d in (1,2,3)])
+        lines = np.moveaxis(pair,axis,-1)
+        halves = np.stack([lines @ matrix.T for matrix in
+                           (c.integration.HALF,c.integration.RIGHT)],axis=1).reshape(2,2,-1)
+        y0,x0 = halves.mean(2)
+        lower[i] = [abs(y0).mean(),abs(x0).mean(),np.hypot(y0,x0).mean()]
+        upper[i] = [abs(halves[0]).mean(),abs(halves[1]).mean(),np.hypot(*halves).mean()]
+    # Allow for floating-point conversion and volume aggregation.
+    pad = 1e-7 + 1e-9*upper
+    return np.maximum(lower-pad,0),upper+pad
+
+
+def uncertain(a,b,floor,limit):
+    """Intervals straddling eligibility or the allowed ratio need another check."""
+    lo,hi = a
+    left,right = b
+    active = np.maximum(lo,left) >= floor
+    possible = np.maximum(hi,right) >= floor
+    low,high = 1-limit/100,1+limit/100
+    inside = (lo>0) & (left>=low*hi) & (right<=high*lo)
+    outside = (left>high*hi) | (right<low*lo)
+    return possible & (~active | ~(inside | outside))
+
+
 def integrate(c, base, level):
     print(f"Checking D{level} and integrating shear", flush=True)
     m, v = c.load(level)
@@ -27,6 +62,7 @@ def integrate(c, base, level):
     weights = np.bincount(parent, vol, minlength=len(base.beam))[b]
     np.testing.assert_allclose(weights, base.h[b].prod(1), rtol=1e-12, atol=0)
     results = []
+    bounds = np.full((2,len(m.beam),3),np.nan)
     for n in ORDERS:
         nodes, w = np.polynomial.legendre.leggauss(n)
         w = np.einsum("i,j,k->ijk", w,w,w).ravel()/8
@@ -40,12 +76,19 @@ def integrate(c, base, level):
                 batch = cells[start:start+128]
                 s = c.tensor.primary(c.local(m,v,batch),plan)
                 y, x = s[...,4], s[...,5]
+                if n == 8:
+                    bounds[:,batch] = mean_bounds(c,y,x)
                 means[batch] = np.column_stack((abs(y)@w, abs(x)@w, np.hypot(y,x)@w))
         c.require(np.isfinite(means[ids]).all(), "Incomplete stress integration")
         results.append(np.column_stack([
             np.bincount(parent, vol*values, minlength=len(base.beam))[b]/weights
             for values in means[ids].T]))
         print(f"D{level} order {n} complete", flush=True)
+    c.require(np.isfinite(bounds[:,ids]).all(), "Incomplete mean bounds")
+    for side in bounds:
+        results.append(np.column_stack([
+            np.bincount(parent,vol*values,minlength=len(base.beam))[b]/weights
+            for values in side[ids].T]))
     return np.stack(results)
 
 
@@ -72,18 +115,25 @@ def boxes(base, data, ring):
 
 def summarize(c, base, data):
     b = np.flatnonzero(base.beam)
+    c.require(data.shape == (3,4,len(b),3) and np.isfinite(data).all()
+              and (data[:,2] <= data[:,3]).all(), "Missing neighborhood bounds")
     rows = []
     for ring in (0,1,2):
         means, volumes = boxes(base,data,ring)
         for i in (0,1):
             for q,name in enumerate(NAMES):
                 a, z = means[i,:,:,q], means[i+1,:,:,q]
+                unresolved = uncertain(a[2:],z[2:],c.FLOOR,c.LIMIT)
+                # A stable bound can also disprove the displayed quadrature.
+                bound_active,bound_pct = c.screen(a[2:].mean(0),z[2:].mean(0))
+                a,z = a[:2],z[:2]
                 active, pct = c.screen(a,z)
-                raw = np.maximum(data[i,-1,:,q],data[i+1,-1,:,q]) >= c.FLOOR
+                unresolved |= (bound_active != active[1]) | ((bound_pct>c.LIMIT) != (pct[1]>c.LIMIT))
+                raw = np.maximum(data[i,1,:,q],data[i+1,1,:,q]) >= c.FLOOR
                 changed = (active[0] != active[1]) | ((pct[0]>c.LIMIT) != (pct[1]>c.LIMIT))
                 n = int(active[1].sum())
                 failures = int((pct[1]>c.LIMIT).sum())
-                state = ("RECHECK" if changed.any() else "NO_DATA" if not n else
+                state = ("RECHECK" if changed.any() or unresolved.any() else "NO_DATA" if not n else
                          "EXCEEDS" if failures else "WITHIN")
                 j = int(np.where(active[1],pct[1],-1).argmax())
                 peak = float(pct[1,j])
@@ -99,6 +149,7 @@ def summarize(c, base, data):
                            dropped_vs_ring0=int((raw & ~active[1]).sum()),
                            gained_vs_ring0=int((~raw & active[1]).sum()),
                            order_disagreements=int(changed.sum()),
+                           uncertain_centers=int(unresolved.sum()),
                            max_order_delta_psi=float(abs(means[i:i+2,0,:,q]-
                                                          means[i:i+2,1,:,q]).max()),
                            max_delta_all_psi=float(abs(a[1]-z[1]).max()),screen=state)
@@ -130,14 +181,16 @@ def main():
     with c.checks.result_lock(directory), threadpool_limits(1,user_api="blas"):
         stamps = [c.pair_stamp(i) for i in (2,3)]
         base = mesh.read(1)
+        identity = solve.fingerprint(base)
         data = np.stack([integrate(c,base,i) for i in (1,2,3)])
         rows = summarize(c,base,data)
         c.require(stamps == [c.pair_stamp(i) for i in (2,3)], "Fields changed")
         out = directory/"diagnostics"/datetime.now().strftime("means-%Y%m%d-%H%M%S-%f")
         out.mkdir(parents=True)
-        np.savez(out/"means.npz",means=data,ids=np.flatnonzero(base.beam),
+        np.savez(out/"means.npz",means=data[:,:2],bounds=data[:,2:],ids=np.flatnonzero(base.beam),
                  orders=ORDERS,fields=NAMES)
         report = dict(scope="Exploratory D1 neighborhood means only",stamps=stamps,
+                      mesh_id=identity,archive_sha256=c.checks.file_hash(out/"means.npz"),
                       orders=ORDERS,floor_psi=c.FLOOR,limit_pct=c.LIMIT,rows=rows)
         (out/"summary.json").write_text(json.dumps(report,indent=2,allow_nan=False))
         print(out)

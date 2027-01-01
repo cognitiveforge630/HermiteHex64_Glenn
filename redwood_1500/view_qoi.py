@@ -11,9 +11,9 @@ else:
 import numpy as np
 import pyvista as pv
 if __package__:
-    from .compare import FIELDS, LIMIT, pair_stamp
+    from .compare import FIELDS, LIMIT, pair_stamp, qoi_reporting
 else:
-    from compare import FIELDS, LIMIT, pair_stamp
+    from compare import FIELDS, LIMIT, pair_stamp, qoi_reporting
 if __package__:
     from .solve import load, hex64
 else:
@@ -61,7 +61,9 @@ def display(field, level, parts, save):
     j = FIELDS.index(field)
     failed = worst[:, j] > LIMIT
     values = np.where(counts[0, :, j] > 0, worst[:, j], np.nan)
-    title = f"Hex64 {hex64.LOAD:g} lbf   /   D{level - 1} to D{level}   /   {field.title()}"
+    key = next(k for k,v in qoi_reporting.PRIMARY.items() if v == field)
+    status = qoi_reporting.decision(int(counts[0,:,j].sum()), int(counts[1,:,j].sum()))
+    title = f"D{level - 1} to D{level} | {qoi_reporting.LABELS[key]} | {status} (scheduled)"
     p = pv.Plotter(title=title, off_screen=save, window_size=(1500, 930))
     p.set_background("#091321")
     p.enable_depth_peeling(number_of_peels=12, occlusion_ratio=0)
@@ -125,7 +127,7 @@ def display(field, level, parts, save):
         (0, 1, 0),
     ]
     p.reset_camera()
-    print(field, int(failed.sum()), flush=True)
+    print(title, "failed beam cells", int(failed.sum()), flush=True)
     if save:
         p.show(screenshot=str(RESULTS / f"D{level - 1}_D{level}_{field}.png"))
     else:

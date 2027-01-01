@@ -1,0 +1,38 @@
+{
+  "recorded_study": "study_D1YZ_20261229.json",
+  "sha256": "674e063ddc3411a3b4d69e5c390eb2abbddcc95099f9dc75e91afd6104f571d4",
+  "comparison_sources": {
+    "redwood_1500/compare.py": "513dc7c57ee99334eec56daf87ea56e2a0ba01fe1b4eeedce70ede37503fafeb",
+    "redwood_1500/tensor_audit.py": "baa83963c0bf8c0bd4a965c1b0b5549229c4e6f27108e646450559ee7a0ff528",
+    "study_checks.py": "7e7fe81f02f6fd7da1298396025585cc2f05ce2552ab5ebd1ac451afa6088815",
+    "redwood_1500/coverage_checks.py": "5780f03d22c1fc42684ae60a34c547c3d4e3e683f5c5b63d3f93bbd975282611",
+    "redwood_1500/integration.py": "91a25f99edb20fca7731df0ef9b5a0c72bdd61be7f5dccc77c5f0e43c68f90d1",
+    "redwood_1500/qoi_reporting.py": "eac09506547ffee057b8a6c848756e8181131d2d3d0184ec5ba8545503c98fd2",
+    "redwood_1500/nested_refinement.py": "cc116cc264a20da2df454d81d70028229edab58d50df777d4f61ec6f324cdc11"
+  },
+  "audit_environment": {
+    "python": "3.14.7 (64-bit Windows)",
+    "numpy": "2.5.2",
+    "scipy": "1.18.0",
+    "pyvista": "0.48.4",
+    "vtk": "9.6.2",
+    "threadpoolctl": "3.7.0",
+    "pytest": "9.1.1",
+    "numba": "0.68.0",
+    "psutil": "7.2.2"
+  },
+  "companion_generator_smoke_sources": {
+    "tools/__init__.py": "79be0e7c421b4a40e2ee4b5ac0e8c487c09d3c34ca4cbbda1602c52e8938baa0",
+    "tools/axial_trial.py": "e594a0dfd2e916e8f5bd3965f3b08a6e61fad0563e545b949996133eb5c5050f",
+    "tools/hex8_fem.py": "a77f4ac955032bdd595bd62ed0e651c7b205731e7c3470198646a1495bc15d9f",
+    "tools/local_hex8.py": "23715effa810babbbe6ad18cf43035d207782769b879991d5aaf633d513b1595",
+    "tools/mesh_paths.py": "1437928e5239614fd1b0474fbe94554de2c35d8d152600fee16fb968ecf5c4c1",
+    "tools/micromesh_dirichlet.py": "661d60733efe5c8b80bf7f26366dd5f48b5fb9895244e68a0118be8e6ebca3a5",
+    "tools/micromesh_gen.py": "add42a250c89c279baed9187967d4dedcf71ca032443019863d6ce584b85cc23",
+    "tools/micromesh_subdivide.py": "4330de7083d651f66a2274528136503d55d8e56cb6346ec9aea080aac801c874",
+    "tools/qoi_refine.py": "6966b6b5141bacc585a1dbb8d75e6d6e68724fd23ea8c53b99c2637b3d5324e9",
+    "tools/view_fem_winding.py": "160bc60fcdf404a504e8e9cffa7e3d33aaf1b77daf87403fe9926d286871c5e9",
+    "tools/view_micromesh.py": "955be206395fe1575e7770b6341a5dd92a615cda644d98ff6ab1005ab8a13599"
+  },
+  "companion_generator_revision": "Local sibling source; no resolvable Git HEAD. Public checkout identity not verified."
+}

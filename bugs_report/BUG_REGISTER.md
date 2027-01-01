@@ -2,13 +2,32 @@
 
 BUG-001 through BUG-048 were recorded on 2026-12-27. Later entries identify the reviewed revision and the extent of verification.
 
+## Final audit on 2026-12-29
+
+The [final audit and critical-defect matrix](FINAL_AUDIT.md) record the present local status, regression evidence and completed D1-YZ production replay. Historical status descriptions below remain as recorded at their respective review dates; they are not the latest release status.
+
+## Local follow-up on 2026-12-29
+
+Base [ba9d1fc](https://github.com/cognitiveforge630/HermiteHex64_Glenn/commit/ba9d1fc38d4e67ef6226f483cf424a04621039fc). BUG-050, BUG-051 and BUG-053 through BUG-059 are **patched locally; final regression suite and production replay completed**. BUG-014 remains unchanged. The December 28 descriptions below preserve the original reproductions.
+
+| Findings | Implementation and checks |
+|---|---|
+| 050, 051 | Checkpoint replacement invalidates both shear images. The viewer checks the ordered archive digest and D1 fingerprint before rendering. |
+| 053 | Component and resultant Bernstein bounds propagate through volume weighting, eligibility and the 2% decision. Ambiguous or contradictory estimates require RECHECK. |
+| 054, 055 | Missing required checkpoints retire the live study on finalization and refresh. Combined decisions reject an absent or unknown common status. |
+| 056, 058 | Scheduled and Gauss material peaks retain each density, cell side and position. Near-limit comparisons use rational stresses and squared resultant limits. |
+| 057 | Full pair replay reconstructs supplemental eligibility, failures, maxima, statuses and YZ reversals from reference stresses. |
+| 059 | Both pairs use all three fields at 512 D3 Gauss points per beam cell. Separate packed evidence supports replay and failure location. |
+
+[Focused tests](../redwood_1500/test_followup.py) include both BUG-059 examples and controls. [Replay mutation test](../redwood_1500/test_repairs.py) and [study tests](../redwood_1500/test_hex64.py) remain part of the longer run. See [local verification](../README.md#local-verification). No production replay or revised stress values accompany these edits.
+
 ## D1-YZ release review on 2026-12-28
 
-Reviewed [main at b66ffc6](https://github.com/cognitiveforge630/HermiteHex64_Glenn/tree/b66ffc6b77a1066ab44f55c896aab16794d2fb54). **Patched** entries are BUG-049 and BUG-052. **Unpatched** entries are BUG-050, BUG-051 and BUG-053 through BUG-056. The [averaging counterexample](#bug-053-averaging-can-report-a-3-percent-change-within-tolerance) affects interpretation of the supplemental heatmaps. The recorded pointwise study remains FAIL. No production solve or full replay was run in this review.
+Reviewed [main at b66ffc6](https://github.com/cognitiveforge630/HermiteHex64_Glenn/tree/b66ffc6b77a1066ab44f55c896aab16794d2fb54). **Patched** entries are BUG-049 and BUG-052. Initially unpatched entries were BUG-050, BUG-051 and BUG-053 through BUG-056. The [averaging counterexample](#bug-053-averaging-can-report-a-3-percent-change-within-tolerance) affects interpretation of the supplemental heatmaps. The recorded pointwise study remains FAIL. No production solve or full replay was run in this review.
 
 ## Supplemental shear review on 2026-12-28
 
-BUG-057 and BUG-058 are **UNPATCHED**. Both tests used synthetic Hermite fields on nested unit cubes with 1, 8 and 64 cells, Python execution without Numba acceleration, and synthetic checkpoint loading and stamps. Neither test establishes an error in the published D3 stresses or changes the recorded study FAIL.
+BUG-057 and BUG-058 were initially unpatched. Both tests used synthetic Hermite fields on nested unit cubes with 1, 8 and 64 cells, Python execution without Numba acceleration, and synthetic checkpoint loading and stamps. Neither test establishes an error in the published D3 stresses or changes the recorded study FAIL.
 
 ## Redwood follow-up on 2026-12-28
 
@@ -23,7 +42,7 @@ BUG-057 and BUG-058 are **UNPATCHED**. Both tests used synthetic Hermite fields 
 | 030–031, 040–041, 046 | [Operator](../redwood_1500/hex64.py) checks input shape, domain and storage. [PSI maps](../redwood_1500/view_psi.py) include all 1,387 samples. Tests compare force vectors with Numba enabled and reproduce the mixed-derivative peak. Other solver variants still require separate review. |
 | 034, 042 | [Supplemental shear diagnostics](../redwood_1500/compare.py) report direction reversals and signed YZ, absolute XZ and resultant changes. These independent indicators leave the original acceptance criteria unchanged. |
 
-See [follow-up tests](../redwood_1500/test_repairs.py) and [Redwood tests](../redwood_1500/test_hex64.py). The [five remaining regression cases](../redwood_1500/test_coverage.py) use small models. All follow-ups selected for repair now have Redwood patches. Production validation remains pending.
+See [follow-up tests](../redwood_1500/test_repairs.py) and [Redwood tests](../redwood_1500/test_hex64.py). The [five remaining regression cases](../redwood_1500/test_coverage.py) use small models. All follow-ups selected for repair now have Redwood patches. The final production replay is VERIFIED / FAIL; see [final audit](FINAL_AUDIT.md).
 
 ### Additional checks before production verification
 
@@ -87,16 +106,16 @@ See [follow-up tests](../redwood_1500/test_repairs.py) and [Redwood tests](../re
 | BUG-047 | Follow-up | High | [Standalone comparison removes replay evidence](#bug-047-standalone-comparison-removes-replay-evidence) | Archive superseded artifacts and publish complete pair metadata. | **Patched in Redwood**. Reproduced in a successful synthetic comparison. |
 | BUG-048 | Follow-up | High | [Replay failure leaves a published PASS visible](#bug-048-replay-failure-leaves-a-published-pass-visible) | Track replay status separately and gate verified PASS on successful replay. | **Patched in Redwood**. Reproduced with an injected replay discrepancy. |
 | BUG-049 | D1-YZ | Critical | [Fresh mesh generation stops on an empty results folder](#bug-049-fresh-mesh-generation-stops-on-an-empty-results-folder) | Accept empty directories and protect existing files. | **PATCHED** · Startup tests passed. |
-| BUG-050 | D1-YZ | High | [Old YZ and XZ images survive checkpoint replacement](#bug-050-old-yz-and-xz-images-survive-checkpoint-replacement) | Invalidate both image names in every replacement path. | **UNPATCHED** · Reproduced. |
-| BUG-051 | D1-YZ | High | [Averaged maps accept misplaced cell values](#bug-051-averaged-maps-accept-misplaced-cell-values) | Bind the ordered means and cell identities to the report. | **UNPATCHED** · Reproduced. |
+| BUG-050 | D1-YZ | High | [Old YZ and XZ images survive checkpoint replacement](#bug-050-old-yz-and-xz-images-survive-checkpoint-replacement) | Invalidate both image names in every replacement path. | **PATCHED LOCALLY; final regression suite passed** · Reproduced. |
+| BUG-051 | D1-YZ | High | [Averaged maps accept misplaced cell values](#bug-051-averaged-maps-accept-misplaced-cell-values) | Bind the ordered means and cell identities to the report. | **PATCHED LOCALLY; final regression suite passed** · Reproduced. |
 | BUG-052 | D1-YZ | Medium | [Clone instructions pin the development branch](#bug-052-clone-instructions-pin-the-development-branch) | Use the default branch for new clones. | **PATCHED** · Published command checked. |
-| BUG-053 | D1-YZ | Critical | [Averaging can report a 3 percent change within tolerance](#bug-053-averaging-can-report-a-3-percent-change-within-tolerance) | Bound integration error before issuing a diagnostic decision. | **UNPATCHED** · Synthetic false acceptance in the averaging diagnostic. |
-| BUG-054 | D1-YZ | High | [Missing checkpoint leaves an active PASS after revalidation](#bug-054-missing-checkpoint-leaves-an-active-pass-after-revalidation) | Mark disproven evidence stale before returning the error. | **UNPATCHED** · Reproduced during finalization. |
-| BUG-055 | D1-YZ | Medium | [Study helper accepts missing or unknown common status](#bug-055-study-helper-accepts-missing-or-unknown-common-status) | Require complete common-grid evidence for a combined PASS. | **UNPATCHED** · Reproduced by direct API call. |
-| BUG-056 | D1-YZ | Critical | [Sampled material exceedance escapes acceptance](#bug-056-sampled-material-exceedance-escapes-acceptance) | Include material maxima from every evaluated location in acceptance and replay. | **UNPATCHED** · Synthetic false PASS reproduced. |
-| BUG-057 | D1-YZ | Critical | [Full pair replay accepts false supplemental shear results](#bug-057-full-pair-replay-accepts-false-supplemental-shear-results) | Recompute supplemental statistics during replay. | **UNPATCHED** · Reproduced with altered summaries. |
-| BUG-058 | D1-YZ | Medium | [Resultant shear rounds down at the material limit](#bug-058-resultant-shear-rounds-down-at-the-material-limit) | Compare exact squared magnitudes before rounding. | **UNPATCHED** · Synthetic false PASS reproduced. |
-| BUG-059 | D1-YZ | Critical | [Interior Gauss points escape three-density convergence checks](#bug-059-interior-gauss-points-escape-three-density-convergence-checks) | Extend common evaluation and replay to D3 interior locations. | **UNPATCHED** · Two synthetic false PASS cases reproduced. |
+| BUG-053 | D1-YZ | Critical | [Averaging can report a 3 percent change within tolerance](#bug-053-averaging-can-report-a-3-percent-change-within-tolerance) | Bound integration error before issuing a diagnostic decision. | **PATCHED LOCALLY; final regression suite passed** · Synthetic false acceptance in the averaging diagnostic. |
+| BUG-054 | D1-YZ | High | [Missing checkpoint leaves an active PASS after revalidation](#bug-054-missing-checkpoint-leaves-an-active-pass-after-revalidation) | Mark disproven evidence stale before returning the error. | **PATCHED LOCALLY; final regression suite passed** · Reproduced during finalization. |
+| BUG-055 | D1-YZ | Medium | [Study helper accepts missing or unknown common status](#bug-055-study-helper-accepts-missing-or-unknown-common-status) | Require complete common-grid evidence for a combined PASS. | **PATCHED LOCALLY; final regression suite passed** · Reproduced by direct API call. |
+| BUG-056 | D1-YZ | Critical | [Sampled material exceedance escapes acceptance](#bug-056-sampled-material-exceedance-escapes-acceptance) | Include material maxima from every evaluated location in acceptance and replay. | **PATCHED LOCALLY; final regression suite passed** · Synthetic false PASS reproduced. |
+| BUG-057 | D1-YZ | Critical | [Full pair replay accepts false supplemental shear results](#bug-057-full-pair-replay-accepts-false-supplemental-shear-results) | Recompute supplemental statistics during replay. | **PATCHED LOCALLY; final regression suite passed** · Reproduced with altered summaries. |
+| BUG-058 | D1-YZ | Medium | [Resultant shear rounds down at the material limit](#bug-058-resultant-shear-rounds-down-at-the-material-limit) | Compare exact squared magnitudes before rounding. | **PATCHED LOCALLY; final regression suite passed** · Synthetic false PASS reproduced. |
+| BUG-059 | D1-YZ | Critical | [Interior Gauss points escape three-density convergence checks](#bug-059-interior-gauss-points-escape-three-density-convergence-checks) | Extend common evaluation and replay to D3 interior locations. | **PATCHED LOCALLY; final regression suite passed** · Two synthetic false PASS cases reproduced. |
 
 ### BUG-049 Fresh mesh generation stops on an empty results folder
 
@@ -106,7 +125,7 @@ The patched command generated 14,400, 98,304 and 786,432 beam cells and rejected
 
 ### BUG-050 Old YZ and XZ images survive checkpoint replacement
 
-**UNPATCHED** · [Image names](../redwood_1500/view_psi_all.py#L20) · [Invalidation](../study_checks.py#L162-L173) · [Publication](../study_checks.py#L354-L369)
+**Originally unpatched, now patched locally; final regression suite passed** · [Image names](../redwood_1500/view_psi_all.py#L20) · [Invalidation](../study_checks.py#L162-L173) · [Publication](../study_checks.py#L354-L369)
 
 In a temporary results directory, seed D1 tension, shear_yz and shear_xz PNGs alongside a checkpoint and study summary. Replace D1 through `publication(..., checkpoint=1)`. The old tension image and summary disappear, but both shear images remain. The cleanup lists still use the former single `shear` name. A subsequent reader can mistake the previous field's shear for the current one.
 
@@ -114,7 +133,7 @@ Keep the legacy name and add both new names to shared cleanup logic. Test replac
 
 ### BUG-051 Averaged maps accept misplaced cell values
 
-**UNPATCHED** · [Archive writer](../redwood_1500/neighborhood_means.py#L135-L144) · [Map checks](../redwood_1500/view_means.py#L68-L98)
+**Originally unpatched, now patched locally; final regression suite passed** · [Archive writer](../redwood_1500/neighborhood_means.py#L135-L144) · [Map checks](../redwood_1500/view_means.py#L68-L98)
 
 A two-cell synthetic viewer test retained the IDs and summary but exchanged the mean rows across the densities. The displayed ring-zero XZ changes moved from `[10%, 0%]` to `[0%, 10%]`. Both arrangements passed validation because the count and maximum were unchanged. This could direct refinement to the wrong cell.
 
@@ -126,7 +145,7 @@ Bind the complete ordered archive to its summary, verify the mesh identity and r
 
 ### BUG-053 Averaging can report a 3 percent change within tolerance
 
-**UNPATCHED** · Critical for the averaged diagnostic · [Integration](../redwood_1500/neighborhood_means.py#L16-L48) · [Decision](../redwood_1500/neighborhood_means.py#L73-L88)
+**Originally unpatched, now patched locally; final regression suite passed** · Critical for the averaged diagnostic · [Integration](../redwood_1500/neighborhood_means.py#L16-L48) · [Decision](../redwood_1500/neighborhood_means.py#L73-L88)
 
 On a unit cube use 1, 8 and 64 nested bricks. Prescribe shear `16(z − 0.5)` psi on D1 and 1.03 times that field on D2 and D3. Integrate shear divided by the relevant shear modulus to get displacement, supply the physical slopes and zero the other components. Run YZ and XZ separately. The test supplied these synthetic fields through the loader and ran the published integration and summary functions.
 
@@ -144,7 +163,7 @@ The diagnostic is separate from the official pointwise screen. The test establis
 
 ### BUG-054 Missing checkpoint leaves an active PASS after revalidation
 
-**UNPATCHED** · [Finalization](../redwood_1500/shear_average.py#L162-L184) · Related to [BUG-029](#bug-029-failed-revalidation-leaves-an-obsolete-pass)
+**Originally unpatched, now patched locally; final regression suite passed** · [Finalization](../redwood_1500/shear_average.py#L162-L184) · Related to [BUG-029](#bug-029-failed-revalidation-leaves-an-obsolete-pass)
 
 Build passing synthetic pairs with [build_pairs](../redwood_1500/test_hex64.py), finalize, then remove D1.npz in the temporary directory. Re-run `finish()` using the real checkpoint loader with the synthetic mesh reader. It raises `FileNotFoundError` before the existing invalidation handler. The live study.json still reports `PASS` with verification `PENDING`. No new PASS was issued.
 
@@ -152,7 +171,7 @@ Archive or mark the old decision stale when its required live checkpoint is demo
 
 ### BUG-055 Study helper accepts missing or unknown common status
 
-**UNPATCHED** · [Combined decision](../redwood_1500/compare.py#L558-L565)
+**Originally unpatched, now patched locally; final regression suite passed** · [Combined decision](../redwood_1500/compare.py#L558-L565)
 
 Using the two passing pair reports from the synthetic finalization test, `study_status(pairs)` returned `PASS` without a common report. Explicit common statuses `PENDING` and `FAILED` also yielded `PASS`. The recognized `FAIL` value correctly yielded `FAIL`.
 
@@ -160,7 +179,7 @@ Require an explicit validated common decision and reject missing or unknown stat
 
 ### BUG-056 Sampled material exceedance escapes acceptance
 
-**UNPATCHED** · Critical · Reviewed revision `b449611` · [Common-grid sampling](../redwood_1500/coverage_checks.py#L92-L127) · [Material acceptance](../redwood_1500/compare.py#L500-L520)
+**Originally unpatched, now patched locally; final regression suite passed** · Critical · Reviewed revision `b449611` · [Common-grid sampling](../redwood_1500/coverage_checks.py#L92-L127) · [Material acceptance](../redwood_1500/compare.py#L500-L520)
 
 The preceding audit reported a synthetic three-density test with 1, 8 and 64 nested elements. The D1 reported longitudinal shear maximum was 159.7950 psi, but a common D3 sampling location evaluated D1 shear at 160.4787 psi, exceeding the 160 psi reference. Both pair convergence checks, the expanded interior check and the combined study nevertheless reported PASS. Both full pair replays reported zero cell-component discrepancies (11,096 and 88,768 samples per component).
 
@@ -170,7 +189,7 @@ The preceding audit did not establish an exceedance in the published Redwood stu
 
 ### BUG-057 Full pair replay accepts false supplemental shear results
 
-**UNPATCHED** · Critical · [Supplemental calculations](../redwood_1500/compare.py#L311-L329) · [Pair replay](../redwood_1500/audit_round5.py#L68-L124)
+**Originally unpatched, now patched locally; final regression suite passed** · Critical · [Supplemental calculations](../redwood_1500/compare.py#L311-L329) · [Pair replay](../redwood_1500/audit_round5.py#L68-L124)
 
 In the synthetic D1 → D2 comparison described below, all 11,096 eligible XZ samples failed the 2% screen. Maximum changes were 37.5000% for absolute XZ and 11.8309% for resultant shear. The original full pair replay reported zero discrepancies.
 
@@ -180,7 +199,7 @@ Replay checks primary QoIs and material peaks without independently reconstructi
 
 ### BUG-058 Resultant shear rounds down at the material limit
 
-**UNPATCHED** · Medium · [Stress conversion](../study_checks.py#L433-L459) · [Material peaks](../redwood_1500/compare.py#L199-L233) · [Interior checks](../redwood_1500/coverage_checks.py#L130-L148)
+**Originally unpatched, now patched locally; final regression suite passed** · Medium · [Stress conversion](../study_checks.py#L433-L459) · [Material peaks](../redwood_1500/compare.py#L199-L233) · [Interior checks](../redwood_1500/coverage_checks.py#L130-L148)
 
 For both reproductions use unit-cube coordinates and fill the Hermite values and derivatives from these fields, using the Redwood stiffness matrix D and ordinary float64 division for the coefficients.
 
@@ -197,7 +216,7 @@ The difference is physically negligible but reverses a strict threshold decision
 
 ### BUG-059 Interior Gauss points escape three-density convergence checks
 
-**UNPATCHED** · Critical · Reviewed source as of 2026-12-28 · [Common screen](../redwood_1500/coverage_checks.py#L92-L127) · [Interior evaluation](../redwood_1500/coverage_checks.py#L149-L184) · Related to BUG-043 and BUG-044
+**Originally unpatched, now patched locally; final regression suite passed** · Critical · Reviewed source as of 2026-12-28 · [Common screen](../redwood_1500/coverage_checks.py#L92-L127) · [Interior evaluation](../redwood_1500/coverage_checks.py#L149-L184) · Related to BUG-043 and BUG-044
 
 The common three-density screen uses the scheduled 1,387 locations per D3 cell. The additional 512 Gauss locations are evaluated separately for each adjacent pair. Consequently, D3 interior evaluations can leave a D1 → D2 failure undiscovered. Union eligibility across all three densities is also absent at these locations.
 

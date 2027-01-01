@@ -24,9 +24,9 @@ def test_mesh_startup(tmp_path, occupied):
 import sys
 import reproduce
 assert reproduce.mesh.RESULTS.is_dir()
-def reached_generation(f):
+def reached_generation(i, uniform=False):
     raise SystemExit(0)
-reproduce.uniform = reached_generation
+reproduce.generate_level = reached_generation
 sys.argv = ["reproduce.py", "meshes"]
 reproduce.main()
 raise AssertionError("Expected mesh generation to begin or refuse existing data")

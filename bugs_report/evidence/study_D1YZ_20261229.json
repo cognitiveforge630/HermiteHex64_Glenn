@@ -1,0 +1,991 @@
+{
+  "status": "FAIL",
+  "common_d3": {
+    "status": "FAIL",
+    "material": {
+      "D1": {
+        "tension_zz": {
+          "psi": 539.1890558220675,
+          "element": 2182,
+          "d3_cell": 122688,
+          "sample": 913,
+          "xyz_in": [
+            0.4625,
+            7.975,
+            0.0
+          ],
+          "failed": false
+        },
+        "compression_zz": {
+          "psi": 539.1890558220753,
+          "element": 12,
+          "d3_cell": 92208,
+          "sample": 891,
+          "xyz_in": [
+            0.4625,
+            0.025,
+            0.0
+          ],
+          "failed": false
+        },
+        "shear_parallel": {
+          "psi": 70.31485472108892,
+          "element": 1177,
+          "d3_cell": 15599,
+          "sample": 6,
+          "xyz_in": [
+            0.0,
+            4.0,
+            11.975
+          ],
+          "failed": false
+        },
+        "compression_transverse": {
+          "psi": 11.133387406484665,
+          "element": 9312,
+          "d3_cell": 495408,
+          "sample": 44,
+          "xyz_in": [
+            2.0,
+            1.025,
+            0.0
+          ],
+          "failed": false
+        }
+      },
+      "D2": {
+        "tension_zz": {
+          "psi": 541.8547474112098,
+          "element": 115104,
+          "d3_cell": 890688,
+          "sample": 913,
+          "xyz_in": [
+            3.5875,
+            7.975,
+            0.0
+          ],
+          "failed": false
+        },
+        "compression_zz": {
+          "psi": 541.8547474112175,
+          "element": 107544,
+          "d3_cell": 860208,
+          "sample": 891,
+          "xyz_in": [
+            3.5875,
+            0.025,
+            0.0
+          ],
+          "failed": false
+        },
+        "shear_parallel": {
+          "psi": 70.3152712772684,
+          "element": 3959,
+          "d3_cell": 15599,
+          "sample": 1332,
+          "xyz_in": [
+            0.0,
+            4.0,
+            11.979166666666666
+          ],
+          "failed": false
+        },
+        "compression_transverse": {
+          "psi": 11.14506019314694,
+          "element": 62424,
+          "d3_cell": 495408,
+          "sample": 33,
+          "xyz_in": [
+            2.0,
+            1.01875,
+            0.0
+          ],
+          "failed": false
+        }
+      },
+      "D3": {
+        "tension_zz": {
+          "psi": 543.2211807395977,
+          "element": 122688,
+          "d3_cell": 122688,
+          "sample": 1351,
+          "xyz_in": [
+            0.4166666666666667,
+            7.979166666666667,
+            0.0
+          ],
+          "failed": false
+        },
+        "compression_zz": {
+          "psi": 543.2211807396058,
+          "element": 92208,
+          "d3_cell": 92208,
+          "sample": 1347,
+          "xyz_in": [
+            0.4166666666666667,
+            0.020833333333333332,
+            0.0
+          ],
+          "failed": false
+        },
+        "shear_parallel": {
+          "psi": 70.31534984530126,
+          "element": 15599,
+          "d3_cell": 15599,
+          "sample": 7,
+          "xyz_in": [
+            0.0,
+            4.0,
+            11.98125
+          ],
+          "failed": false
+        },
+        "compression_transverse": {
+          "psi": 11.153373214342226,
+          "element": 495408,
+          "d3_cell": 495408,
+          "sample": 22,
+          "xyz_in": [
+            2.0,
+            1.0125,
+            0.0
+          ],
+          "failed": false
+        }
+      }
+    },
+    "within_references": true,
+    "components": [
+      "tension",
+      "compression",
+      "shear"
+    ],
+    "eligible": [
+      521019260,
+      521019260,
+      1070883348
+    ],
+    "failed": [
+      [
+        0,
+        0,
+        2536
+      ],
+      [
+        0,
+        0,
+        0
+      ]
+    ],
+    "element_sample": [
+      [
+        [
+          982848,
+          1355
+        ],
+        [
+          952368,
+          1343
+        ],
+        [
+          491328,
+          1286
+        ]
+      ],
+      [
+        [
+          982848,
+          231
+        ],
+        [
+          952368,
+          121
+        ],
+        [
+          522048,
+          76
+        ]
+      ]
+    ],
+    "max_pct": [
+      [
+        0.6350787130329903,
+        0.6350787130329603,
+        2.0195982158757877
+      ],
+      [
+        0.3219303109303173,
+        0.3219303109303772,
+        1.0339067458608204
+      ]
+    ],
+    "sha256": "a5100dec63931f7dd46b2ba17e35c8f2e87c026608bbfa4a20cc640097e9b46e",
+    "scheduled_status": "FAIL",
+    "gauss": {
+      "status": "FAIL",
+      "material": {
+        "D1": {
+          "tension_zz": {
+            "psi": 539.0076025658461,
+            "element": 17806,
+            "d3_cell": 890688,
+            "sample": 160,
+            "xyz_in": [
+              3.5296542243802294,
+              7.974482332577989,
+              0.0012409419844519945
+            ],
+            "failed": false
+          },
+          "compression_zz": {
+            "psi": 539.0076025658441,
+            "element": 15636,
+            "d3_cell": 860208,
+            "sample": 152,
+            "xyz_in": [
+              3.5296542243802294,
+              0.025517667422010944,
+              0.0012409419844519945
+            ],
+            "failed": false
+          },
+          "shear_parallel": {
+            "psi": 70.31389787072395,
+            "element": 1115,
+            "d3_cell": 15359,
+            "sample": 60,
+            "xyz_in": [
+              0.002481883968903989,
+              3.998759058015548,
+              11.974482332577988
+            ],
+            "failed": false
+          },
+          "compression_transverse": {
+            "psi": 11.124021581017114,
+            "element": 9312,
+            "d3_cell": 495408,
+            "sample": 24,
+            "xyz_in": [
+              2.002481883968904,
+              1.025517667422011,
+              0.0012409419844519945
+            ],
+            "failed": false
+          }
+        },
+        "D2": {
+          "tension_zz": {
+            "psi": 541.660084575456,
+            "element": 115104,
+            "d3_cell": 890688,
+            "sample": 288,
+            "xyz_in": [
+              3.573964665155978,
+              7.974482332577989,
+              0.0012409419844519945
+            ],
+            "failed": false
+          },
+          "compression_zz": {
+            "psi": 541.6600845754541,
+            "element": 107544,
+            "d3_cell": 860208,
+            "sample": 280,
+            "xyz_in": [
+              3.573964665155978,
+              0.025517667422010944,
+              0.0012409419844519945
+            ],
+            "failed": false
+          },
+          "shear_parallel": {
+            "psi": 70.31401661336015,
+            "element": 119039,
+            "d3_cell": 967679,
+            "sample": 509,
+            "xyz_in": [
+              3.997518116031096,
+              3.998759058015548,
+              11.985172887809885
+            ],
+            "failed": false
+          },
+          "compression_transverse": {
+            "psi": 11.135619727088113,
+            "element": 54744,
+            "d3_cell": 464688,
+            "sample": 464,
+            "xyz_in": [
+              1.997518116031096,
+              1.0148271121901147,
+              0.0012409419844519945
+            ],
+            "failed": false
+          }
+        },
+        "D3": {
+          "tension_zz": {
+            "psi": 543.0130175273869,
+            "element": 122688,
+            "d3_cell": 122688,
+            "sample": 160,
+            "xyz_in": [
+              0.40465422438022947,
+              7.974482332577989,
+              0.0012409419844519945
+            ],
+            "failed": false
+          },
+          "compression_zz": {
+            "psi": 543.0130175273941,
+            "element": 92208,
+            "d3_cell": 92208,
+            "sample": 152,
+            "xyz_in": [
+              0.40465422438022947,
+              0.025517667422010944,
+              0.0012409419844519945
+            ],
+            "failed": false
+          },
+          "shear_parallel": {
+            "psi": 70.31392197970227,
+            "element": 15599,
+            "d3_cell": 15599,
+            "sample": 5,
+            "xyz_in": [
+              0.002481883968903989,
+              4.001240941984452,
+              11.985172887809885
+            ],
+            "failed": false
+          },
+          "compression_transverse": {
+            "psi": 11.144049190184939,
+            "element": 495408,
+            "d3_cell": 495408,
+            "sample": 16,
+            "xyz_in": [
+              2.002481883968904,
+              1.0148271121901147,
+              0.0012409419844519945
+            ],
+            "failed": false
+          }
+        }
+      },
+      "within_references": true,
+      "components": [
+        "tension",
+        "compression",
+        "shear"
+      ],
+      "eligible": [
+        192398504,
+        192398504,
+        395187048
+      ],
+      "failed": [
+        [
+          0,
+          0,
+          512
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "element_sample": [
+        [
+          [
+            30528,
+            312
+          ],
+          [
+            952368,
+            192
+          ],
+          [
+            491329,
+            482
+          ]
+        ],
+        [
+          [
+            30528,
+            504
+          ],
+          [
+            952368,
+            0
+          ],
+          [
+            522049,
+            34
+          ]
+        ]
+      ],
+      "max_pct": [
+        [
+          0.6276955505141883,
+          0.6276955505142161,
+          2.0448293351112032
+        ],
+        [
+          0.3198798738032104,
+          0.31987987380540867,
+          1.0419526046456988
+        ]
+      ],
+      "sha256": "1d6b34afab6f188e518ccadc72da23d084b8ada4b0b68d3d7bbc339c1fb2eca7"
+    }
+  },
+  "verification": "VERIFIED",
+  "verified_pass": false,
+  "pairs": [
+    {
+      "interior": {
+        "peaks": {
+          "change_pct": {
+            "maximum": 2.073326012963395,
+            "element": 61345,
+            "local": [
+              1.0,
+              0.7822974549581644,
+              0.0
+            ],
+            "failed": true
+          },
+          "tension_zz": {
+            "maximum": 541.8638907053247,
+            "element": 15264,
+            "local": [
+              0.6635474549581645,
+              0.8143287049581646,
+              0.0
+            ],
+            "failed": false
+          },
+          "compression_zz": {
+            "maximum": 541.8638907053326,
+            "element": 107544,
+            "local": [
+              0.3364525450418355,
+              0.18567129504183552,
+              0.0
+            ],
+            "failed": false
+          },
+          "shear_parallel": {
+            "maximum": 70.3152812034997,
+            "element": 119039,
+            "local": [
+              1.0,
+              1.0,
+              0.8202082387068133
+            ],
+            "failed": false
+          },
+          "compression_transverse": {
+            "maximum": 11.14506686798454,
+            "element": 62424,
+            "local": [
+              0.0,
+              0.1407292612931866,
+              0.0
+            ],
+            "failed": false
+          }
+        },
+        "passed": false,
+        "has_eligible": true
+      },
+      "supplemental_shear": {
+        "signed_yz": {
+          "eligible": 133940780,
+          "failed": 0,
+          "max_pct": 1.982653919215017,
+          "status": "PASS",
+          "reversals": 0
+        },
+        "absolute_xz": {
+          "eligible": 175264,
+          "failed": 175264,
+          "max_pct": 11.676986052863468,
+          "status": "FAIL"
+        },
+        "resultant": {
+          "eligible": 133968828,
+          "failed": 52312,
+          "max_pct": 11.677092043690104,
+          "status": "FAIL"
+        }
+      },
+      "pair": "D1_D2",
+      "tensor_workers": 6,
+      "sampled_psi": [
+        {
+          "tension_zz": 539.1879795636253,
+          "compression_zz": 539.1879795636333,
+          "shear_parallel": 70.31485472108892,
+          "compression_transverse": 11.133387406484665,
+          "tension_transverse_unrated": 11.133387406484475
+        },
+        {
+          "tension_zz": 541.853797526037,
+          "compression_zz": 541.8537975260449,
+          "shear_parallel": 70.31525677603122,
+          "compression_transverse": 11.144926892178317,
+          "tension_transverse_unrated": 11.144926892178212
+        }
+      ],
+      "references_psi": {
+        "tension_zz": 625.0,
+        "compression_zz": 1100.0,
+        "shear_parallel": 160.0,
+        "compression_transverse": 425.0
+      },
+      "within_references": true,
+      "stamp": "1a2a05a54f9a4863d03bc9dc4fb60d53ce281291315aefcff52bb92a4d37099a",
+      "beam_cells": 98304,
+      "beam_nodes": 107185,
+      "floor_psi": 3.0,
+      "limit_pct": 2.0,
+      "samples_per_component": 136347648,
+      "eligibility_sha256": "f45b646f6309bb9163ed1a92082cf694749d8bb03fd059fcb6b8a50930ed91ee",
+      "failed_cells": 0,
+      "passed": true,
+      "tension": {
+        "coarse_psi": 526.7479218524201,
+        "fine_psi": 530.0931857754482,
+        "passed": true,
+        "below_floor": 71229236,
+        "eligible": 65118412,
+        "failed": 0,
+        "failed_cells": 0,
+        "max_pct": 0.6350787130329468,
+        "element": 122784,
+        "xyz": [
+          3.9166666666666665,
+          8.0,
+          0.0
+        ]
+      },
+      "compression": {
+        "coarse_psi": 526.7479218524271,
+        "fine_psi": 530.0931857754551,
+        "passed": true,
+        "below_floor": 71229236,
+        "eligible": 65118412,
+        "failed": 0,
+        "failed_cells": 0,
+        "max_pct": 0.6350787130329167,
+        "element": 115224,
+        "xyz": [
+          3.9166666666666665,
+          0.0,
+          0.0
+        ]
+      },
+      "shear": {
+        "coarse_psi": 3.000016186773943,
+        "fine_psi": 3.059496125278142,
+        "passed": true,
+        "below_floor": 2406868,
+        "eligible": 133940780,
+        "failed": 0,
+        "failed_cells": 0,
+        "max_pct": 1.9826539192163628,
+        "element": 61344,
+        "xyz": [
+          2.0,
+          7.975,
+          0.05
+        ]
+      },
+      "qoi_results": {
+        "tension_zz": {
+          "status": "PASS",
+          "max_pct": 0.6350787130329468,
+          "eligible": 65118412,
+          "failed": 0
+        },
+        "compression_zz": {
+          "status": "PASS",
+          "max_pct": 0.6350787130329167,
+          "eligible": 65118412,
+          "failed": 0
+        },
+        "shear_yz": {
+          "status": "PASS",
+          "max_pct": 1.9826539192163628,
+          "eligible": 133940780,
+          "failed": 0
+        },
+        "shear_xz": {
+          "status": "FAIL",
+          "max_pct": 11.676986052863468,
+          "eligible": 175264,
+          "failed": 175264
+        },
+        "resultant_shear": {
+          "status": "FAIL",
+          "max_pct": 11.677092043690104,
+          "eligible": 133968828,
+          "failed": 52312
+        },
+        "expanded_interior": {
+          "status": "FAIL",
+          "max_pct": 2.073326012963395
+        }
+      },
+      "material_compliance": {
+        "scheduled": "PASS",
+        "expanded_interior": "PASS",
+        "status": "PASS"
+      },
+      "status_scope": "Legacy project screen: primary scheduled QoIs, expanded interior, material limits and (study only) common D3 checks; XZ and resultant convergence reported separately.",
+      "sha256": {
+        ".npz": "25e62a6fa20512821c0a400608b9d4e087049b64c1011d849fd22cea3e8b36df",
+        ".csv": "7e83f9946059174c0478346e8813f01abae27c1047f4616b79651745f74be9d8"
+      },
+      "status": "FAIL",
+      "load_lbf": 1500.0,
+      "outside_shear_failures": 0,
+      "used_patch_average": false,
+      "unresolved_volumes": 0,
+      "patch_eligible": 128,
+      "patch_max_pct": 1.6137874069037401,
+      "qoi_pass": true
+    },
+    {
+      "interior": {
+        "peaks": {
+          "change_pct": {
+            "maximum": 1.0447205442988832,
+            "element": 522049,
+            "local": [
+              0.0,
+              0.5917173212478248,
+              0.2911400450418355
+            ],
+            "failed": false
+          },
+          "tension_zz": {
+            "maximum": 543.2315886202485,
+            "element": 122688,
+            "local": [
+              0.23801504504183552,
+              0.6432798212478249,
+              0.0
+            ],
+            "failed": false
+          },
+          "compression_zz": {
+            "maximum": 543.2315886202566,
+            "element": 92208,
+            "local": [
+              0.23801504504183552,
+              0.35672017875217515,
+              0.0
+            ],
+            "failed": false
+          },
+          "shear_parallel": {
+            "maximum": 70.31535125994483,
+            "element": 967679,
+            "local": [
+              1.0,
+              1.0,
+              0.6908912049581645
+            ],
+            "failed": false
+          },
+          "compression_transverse": {
+            "maximum": 11.153395964340133,
+            "element": 495408,
+            "local": [
+              0.0,
+              0.2333275450418355,
+              0.0
+            ],
+            "failed": false
+          }
+        },
+        "passed": true,
+        "has_eligible": true
+      },
+      "supplemental_shear": {
+        "signed_yz": {
+          "eligible": 1070883348,
+          "failed": 0,
+          "max_pct": 1.0339067458406936,
+          "status": "PASS",
+          "reversals": 0
+        },
+        "absolute_xz": {
+          "eligible": 1597956,
+          "failed": 1336920,
+          "max_pct": 5.774459315952375,
+          "status": "FAIL"
+        },
+        "resultant": {
+          "eligible": 1071145476,
+          "failed": 75592,
+          "max_pct": 5.772823747765682,
+          "status": "FAIL"
+        }
+      },
+      "pair": "D2_D3",
+      "tensor_workers": 6,
+      "sampled_psi": [
+        {
+          "tension_zz": 541.8547474112098,
+          "compression_zz": 541.8547474112175,
+          "shear_parallel": 70.3152712772684,
+          "compression_transverse": 11.14506019314694,
+          "tension_transverse_unrated": 11.145060193146843
+        },
+        {
+          "tension_zz": 543.2211807395977,
+          "compression_zz": 543.2211807396058,
+          "shear_parallel": 70.31534984530126,
+          "compression_transverse": 11.153373214342226,
+          "tension_transverse_unrated": 11.153373214342121
+        }
+      ],
+      "references_psi": {
+        "tension_zz": 625.0,
+        "compression_zz": 1100.0,
+        "shear_parallel": 160.0,
+        "compression_transverse": 425.0
+      },
+      "within_references": true,
+      "stamp": "01d842f29cbf42ebabd21794995c7482218517254e38b8d577be56f6c0282498",
+      "beam_cells": 786432,
+      "beam_nodes": 821601,
+      "floor_psi": 3.0,
+      "limit_pct": 2.0,
+      "samples_per_component": 1090781184,
+      "eligibility_sha256": "9324dda85adf1088fe62b5c438fd9aa137ce4910ff6dac90a40fadd70ddfda86",
+      "failed_cells": 0,
+      "passed": true,
+      "tension": {
+        "coarse_psi": 532.5310235812155,
+        "fine_psi": 534.245402361231,
+        "passed": true,
+        "below_floor": 569778564,
+        "eligible": 521002620,
+        "failed": 0,
+        "failed_cells": 0,
+        "max_pct": 0.3219303109303173,
+        "element": 982848,
+        "xyz": [
+          3.8875,
+          8.0,
+          0.0
+        ]
+      },
+      "compression": {
+        "coarse_psi": 532.5310235812224,
+        "fine_psi": 534.2454023612381,
+        "passed": true,
+        "below_floor": 569778564,
+        "eligible": 521002620,
+        "failed": 0,
+        "failed_cells": 0,
+        "max_pct": 0.3219303109303772,
+        "element": 952368,
+        "xyz": [
+          3.8875,
+          0.0,
+          0.0
+        ]
+      },
+      "shear": {
+        "coarse_psi": 2.990484984719179,
+        "fine_psi": 3.0214038107101455,
+        "passed": true,
+        "below_floor": 19897836,
+        "eligible": 1070883348,
+        "failed": 0,
+        "failed_cells": 0,
+        "max_pct": 1.0339067458608204,
+        "element": 522048,
+        "xyz": [
+          2.0,
+          7.975,
+          0.0625
+        ]
+      },
+      "qoi_results": {
+        "tension_zz": {
+          "status": "PASS",
+          "max_pct": 0.3219303109303173,
+          "eligible": 521002620,
+          "failed": 0
+        },
+        "compression_zz": {
+          "status": "PASS",
+          "max_pct": 0.3219303109303772,
+          "eligible": 521002620,
+          "failed": 0
+        },
+        "shear_yz": {
+          "status": "PASS",
+          "max_pct": 1.0339067458608204,
+          "eligible": 1070883348,
+          "failed": 0
+        },
+        "shear_xz": {
+          "status": "FAIL",
+          "max_pct": 5.774459315952375,
+          "eligible": 1597956,
+          "failed": 1336920
+        },
+        "resultant_shear": {
+          "status": "FAIL",
+          "max_pct": 5.772823747765682,
+          "eligible": 1071145476,
+          "failed": 75592
+        },
+        "expanded_interior": {
+          "status": "PASS",
+          "max_pct": 1.0447205442988832
+        }
+      },
+      "material_compliance": {
+        "scheduled": "PASS",
+        "expanded_interior": "PASS",
+        "status": "PASS"
+      },
+      "status_scope": "Legacy project screen: primary scheduled QoIs, expanded interior, material limits and (study only) common D3 checks; XZ and resultant convergence reported separately.",
+      "sha256": {
+        ".npz": "e7eb204ac2ef94b94e859f721fc0f3293b85279ea0e8425ec6dcd707a10a04e8",
+        ".csv": "7e83f9946059174c0478346e8813f01abae27c1047f4616b79651745f74be9d8"
+      },
+      "status": "PASS",
+      "load_lbf": 1500.0,
+      "outside_shear_failures": 0,
+      "used_patch_average": false,
+      "unresolved_volumes": 0,
+      "patch_eligible": 128,
+      "patch_max_pct": 0.832667787372515,
+      "qoi_pass": true
+    }
+  ],
+  "qoi_results": {
+    "tension_zz": {
+      "D1_D2": {
+        "status": "PASS",
+        "max_pct": 0.6350787130329468,
+        "eligible": 65118412,
+        "failed": 0
+      },
+      "D2_D3": {
+        "status": "PASS",
+        "max_pct": 0.3219303109303173,
+        "eligible": 521002620,
+        "failed": 0
+      },
+      "both_transitions": "PASS"
+    },
+    "compression_zz": {
+      "D1_D2": {
+        "status": "PASS",
+        "max_pct": 0.6350787130329167,
+        "eligible": 65118412,
+        "failed": 0
+      },
+      "D2_D3": {
+        "status": "PASS",
+        "max_pct": 0.3219303109303772,
+        "eligible": 521002620,
+        "failed": 0
+      },
+      "both_transitions": "PASS"
+    },
+    "shear_yz": {
+      "D1_D2": {
+        "status": "PASS",
+        "max_pct": 1.9826539192163628,
+        "eligible": 133940780,
+        "failed": 0
+      },
+      "D2_D3": {
+        "status": "PASS",
+        "max_pct": 1.0339067458608204,
+        "eligible": 1070883348,
+        "failed": 0
+      },
+      "both_transitions": "PASS"
+    },
+    "shear_xz": {
+      "D1_D2": {
+        "status": "FAIL",
+        "max_pct": 11.676986052863468,
+        "eligible": 175264,
+        "failed": 175264
+      },
+      "D2_D3": {
+        "status": "FAIL",
+        "max_pct": 5.774459315952375,
+        "eligible": 1597956,
+        "failed": 1336920
+      },
+      "both_transitions": "FAIL"
+    },
+    "resultant_shear": {
+      "D1_D2": {
+        "status": "FAIL",
+        "max_pct": 11.677092043690104,
+        "eligible": 133968828,
+        "failed": 52312
+      },
+      "D2_D3": {
+        "status": "FAIL",
+        "max_pct": 5.772823747765682,
+        "eligible": 1071145476,
+        "failed": 75592
+      },
+      "both_transitions": "FAIL"
+    },
+    "expanded_interior": {
+      "D1_D2": {
+        "status": "FAIL",
+        "max_pct": 2.073326012963395
+      },
+      "D2_D3": {
+        "status": "PASS",
+        "max_pct": 1.0447205442988832
+      },
+      "both_transitions": "FAIL"
+    }
+  },
+  "common_validation": {
+    "scheduled": {
+      "D1_D2": "FAIL",
+      "D2_D3": "PASS",
+      "convergence": "FAIL",
+      "material": "PASS"
+    },
+    "gauss": {
+      "D1_D2": "FAIL",
+      "D2_D3": "PASS",
+      "convergence": "FAIL",
+      "material": "PASS"
+    },
+    "convergence": "FAIL",
+    "material": "PASS"
+  },
+  "material_compliance": {
+    "D1_D2": "PASS",
+    "D2_D3": "PASS",
+    "common_d3": "PASS",
+    "status": "PASS"
+  },
+  "status_scope": "Legacy project screen: primary scheduled QoIs, expanded interior, material limits and (study only) common D3 checks; XZ and resultant convergence reported separately."
+}

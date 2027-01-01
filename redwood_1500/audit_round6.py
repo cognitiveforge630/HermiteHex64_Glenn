@@ -6,6 +6,10 @@ import os
 from pathlib import Path
 import numpy as np
 from threadpoolctl import threadpool_limits
+if __package__:
+    from .stage_progress import timed
+else:
+    from stage_progress import timed
 
 
 @contextmanager
@@ -66,7 +70,7 @@ def constraints(m,v,level):
     print(f"D{level} original connectivity, deep clamp and reflection checks passed")
 
 
-def replay(c, root):
+def replay(c, root, *, workers=0):
     from tempfile import NamedTemporaryFile
     summary = root / "study.json"
     with c.checks.result_lock(root):
@@ -81,14 +85,17 @@ def replay(c, root):
 
         record("RUNNING")
         try:
-            _verify(c, root)
+            if workers:
+                _verify(c, root, workers=workers)
+            else:
+                _verify(c, root)
         except BaseException:
             record("FAILED")
             raise
         record("VERIFIED")
 
 
-def _verify(c,root):
+def _verify(c,root,*,workers=0):
     if __package__:
         from . import audit_round5 as r5
     else:
@@ -100,7 +107,8 @@ def _verify(c,root):
     checked = set()
     load = c.load
     def verified(level):
-        m,v = load(level)
+        with timed(f"Audit | checking D{level} mesh, checkpoint and equilibrium"):
+            m,v = load(level)
         if level not in checked:
             constraints(m,v,level)
             checked.add(level)
@@ -118,7 +126,7 @@ def _verify(c,root):
                         or report["load_lbf"] != 1500):
                     raise ValueError("Inconsistent study metadata: "+name)
                 errors += r5.replay(c,root,i,False)
-        common = c.coverage_checks.common(c,[verified(i) for i in (1,2,3)],root,replay=True)
+        common = c.coverage_checks.common(c,[verified(i) for i in (1,2,3)],root,replay=True,workers=workers)
         if common != study["common_d3"]:
             raise ValueError("Three-density summary mismatch")
     finally:
@@ -128,20 +136,34 @@ def _verify(c,root):
         raise ValueError("Changed or contradictory study")
     if errors:
         raise SystemExit(f"Review {errors} cell-component discrepancies")
-    print("Stored-field QoI replay agrees with study",study["status"])
+    c.qoi_reporting.validate_fields(study, c.qoi_reporting.study_fields(study["pairs"], common))
+    c.qoi_reporting.print_study(study)
+    print("Stored-field QoI replay agrees with legacy project screen",study["status"])
+
+
+def select_results(compare, mesh, solve):
+    external = os.environ.get("FEM_HEX64_OUTPUT_ROOT")
+    if external:
+        folder = Path(external) / "redwood_1500" / ("yz_refined" if mesh.REFINED else "original")
+        if not folder.is_absolute() or not folder.is_dir():
+            raise ValueError(f"Missing or invalid audit results directory: {folder}")
+        compare.RESULTS = solve.RESULTS = mesh.RESULTS = folder
+    return compare.RESULTS
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--full", action="store_true")
+    parser.add_argument("--workers", type=int, choices=range(23), default=0, help="Common-grid batch workers; dense pair replay stays independent")
     args = parser.parse_args()
     os.environ["HEX64_MESH"] = "refined"
     if __package__:
-        from . import compare
+        from . import compare, mesh, solve
     else:
-        import compare
-    root = compare.RESULTS
+        import compare, mesh, solve
+    root = select_results(compare, mesh, solve)
+    print("Audit results directory", root, flush=True)
     with threadpool_limits(4,user_api="blas"):
         probe(compare)
         if args.full:
-            replay(compare,root)
+            replay(compare,root,workers=args.workers)

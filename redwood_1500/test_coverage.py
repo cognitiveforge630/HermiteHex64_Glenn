@@ -141,3 +141,90 @@ def test_corner_stress_and_scaled_residual():
             assert corner(disturbed)[0] > limit
             with pytest.raises(ValueError,match="Preconditioned"):
                 c.checks.check_scaled_residual(system,imbalance)
+
+
+def test_parallel_common_preserves_evidence(tmp_path):
+    from gzip import open as gzopen
+    from copy import deepcopy
+    states = [cube(1,Polynomial([50.])),cube(2,50+.95*P,2),cube(4,50+.95*P,2)]
+    serial, parallel = tmp_path/'serial', tmp_path/'parallel'
+    serial.mkdir(); parallel.mkdir()
+    a = coverage.common(c,states,serial)
+    b = coverage.common(c,states,parallel,workers=2)
+    assert coverage.common(c,states,parallel,replay=True,workers=2) == b
+    for name in ('common_d3.gz','common_gauss.gz'):
+        with gzopen(serial/name,'rb') as x, gzopen(parallel/name,'rb') as y:
+            assert x.read() == y.read()
+    def without_hashes(row):
+        row = deepcopy(row)
+        row.pop('sha256'); row['gauss'].pop('sha256')
+        return row
+    assert without_hashes(a) == without_hashes(b)
+    assert coverage.interior(c,*states[:2]) == coverage.interior(c,*states[:2],workers=2)
+
+
+def test_ordered_batches_and_failure_propagation():
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+    later = Event()
+    def work(i):
+        if i == 0:
+            assert later.wait(3)
+        elif i == 1:
+            later.set()
+        elif i == 3:
+            raise ValueError('injected worker mismatch')
+        return i
+    with ThreadPoolExecutor(2) as pool:
+        items = coverage._ordered(pool,work,range(5),4)
+        assert [next(items) for _ in range(3)] == [0,1,2]
+        with pytest.raises(ValueError,match='injected worker mismatch'):
+            next(items)
+
+
+def test_separate_pair_transactions_survive_common_interrupt(tmp_path):
+    # The production launcher uses the existing atomic publication primitive for
+    # each stage; no study or common evidence may survive a new pair publication.
+    for file in ('study.json','common_d3.gz','common_gauss.gz'):
+        (tmp_path/file).write_text('old')
+    for level in (2,3):
+        name = f'D{level-1}_D{level}.json'
+        with c.checks.publication(tmp_path,[level]) as stage:
+            (stage/name).write_text(name)
+    with pytest.raises(KeyboardInterrupt):
+        with c.checks.publication(tmp_path,[]) as stage:
+            (stage/'common_d3.gz').write_text('partial')
+            raise KeyboardInterrupt()
+    assert sorted(p.name for p in tmp_path.iterdir()) == ['D1_D2.json','D2_D3.json']
+
+
+def test_parallel_multiple_batches_same_geometry():
+    state = cube(4,Polynomial([50.]))
+    serial = list(coverage.blocks(c,[state],workers=0))
+    parallel = list(coverage.blocks(c,[state],workers=2))
+    assert len(serial) == len(parallel) == 2
+    for (ids,widths,stress),(other_ids,other_widths,other_stress) in zip(serial,parallel):
+        np.testing.assert_array_equal(ids,other_ids)
+        np.testing.assert_array_equal(widths,other_widths)
+        np.testing.assert_array_equal(stress,other_stress)
+
+
+def test_parallel_shear_progress_and_values(capsys):
+    m,v = cube(6,Polynomial([20.,-43.]))
+    serial = sa.means(m,v,6,details=True)
+    threaded = sa.means(m,v,6,details=True,workers=2,label="D3 diagnostic")
+    np.testing.assert_allclose(serial[0],threaded[0],atol=1e-12,rtol=1e-12)
+    np.testing.assert_array_equal(serial[1],threaded[1])
+    assert "D3 diagnostic | 216/216 cells (100.0%)" in capsys.readouterr().out
+
+
+def test_audit_uses_resume_root(tmp_path,monkeypatch):
+    import audit_round6
+    modules = [SimpleNamespace(REFINED=True) for _ in range(3)]
+    monkeypatch.setenv("FEM_HEX64_OUTPUT_ROOT",str(tmp_path))
+    with pytest.raises(ValueError,match="audit results"):
+        audit_round6.select_results(*modules)
+    target = tmp_path/"redwood_1500"/"yz_refined"
+    target.mkdir(parents=True)
+    assert audit_round6.select_results(*modules) == target
+    assert all(module.RESULTS == target for module in modules)

@@ -2,7 +2,9 @@
 
 See [Textbook-based convergence and targeted refinement](CONVERGENCE.md) for the saved-field failure locator and refinement plan.
 
-Output paths are relative to [FEM_HEX64_OUTPUT_ROOT](../README.md#output-directory). Refined files are in `redwood_1500/yz_refined`.
+Output paths are relative to [FEM_HEX64_OUTPUT_ROOT](../README.md#reproduce-the-study). Refined files are in `redwood_1500/yz_refined`.
+
+For a new D1-YZ study, follow the [root README](../README.md#reproduce-the-study), including the companion mesh generator and staged replay. The historical uniform launcher below stops before D3 on a failing first pair; it is not the full three-density reproduction workflow.
 
 From this directory in PowerShell run
 
@@ -18,14 +20,14 @@ Every fine beam cell contributes 1,387 one-sided samples including all Hermite s
 
 The independent calculation checks XX, YY, ZZ, XY, YZ and XZ at each sample on both sides before the material screen. Keep the pair JSON, NPZ and failed-cell CSV together. Even a passing pair requires the CSV header. The final check reloads the three fields, reconciles the point counts and failure bits, and compares the saved peaks against the project references. A missing or inconsistent file invalidates the report.
 
-To refresh comparisons from verified checkpoints without a new solve, run these commands in this directory. The second command also builds study.json. Older comparison stamps are invalid after the coverage patch.
+For stage-by-stage replay without a new solve, prefer the [root README commands](../README.md#local-verification). The older commands below refresh both comparisons and can be expensive. Older comparison stamps are invalid after the coverage patch.
 
     python shear_average.py --pair 2
     python shear_average.py --pair 3
 
 ## Additional validation in the follow-up revision
 
-The earlier published results predate these checks. Preserve historical evidence separately. Production calibration and verification remain pending.
+The earlier published results predate these checks. The December 29 D1-YZ replay is complete (FAIL / VERIFIED; material PASS). See the [final audit](../bugs_report/FINAL_AUDIT.md). Preserve historical evidence separately. Residual-tolerance calibration and continuous maximum bounds remain open.
 
 - Solver saves and checkpoint loads require both the ordinary and preconditioned relative residuals to be at most 1e-8. The preconditioned threshold is provisional. An exception leaves the previous checkpoint in place.
 - Each pair retains the original 1,387-location results. Its overall status also requires the `interior` check. This checks 8 × 8 × 8 Gauss points per fine beam cell and refines around the strongest observed change and each rated material peak for seven steps. This search can miss other extrema. The original viewer and pair CSV still describe the scheduled samples only.
@@ -36,9 +38,9 @@ The earlier published results predate these checks. Preserve historical evidence
 
 Each required component needs eligible samples in each pair. A missing component yields `INSUFFICIENT_DATA` when the other checks pass. Failed or insufficient comparisons exit with code 2. The failure CSV includes explicit flags and round-trip percentages. Standalone `compare.py` writes to `diagnostics/` and leaves the official pair files intact.
 
-The `supplemental_shear` section records signed YZ changes and reversals, absolute XZ changes and longitudinal resultant changes at the same samples in double precision. These diagnostics have their own counts and decisions. The three original acceptance components and the independent material limits remain in force.
+The `supplemental_shear` section records signed YZ changes and reversals, absolute XZ changes and longitudinal resultant changes at the same samples in double precision. These diagnostics have their own counts and decisions. The three original acceptance components and the independent material limits remain in force. Each pair now reports `qoi_results` for `tension_zz`, `compression_zz`, `shear_yz` (absolute), `shear_xz` (absolute), `resultant_shear`, and `expanded_interior`. The expanded-interior status uses only the worst primary QoI change, not its material peak flags. A screen with no eligible samples reports `INSUFFICIENT_DATA`; an eligible change over 2% reports `FAIL`. The combined study lists each pair and `both_transitions` per QoI. `common_validation` separates common-D3 scheduled and Gauss convergence from material compliance; `material_compliance` reports rated stress checks independently. The legacy keys and exit codes retain their original project screen scope (`status_scope`); supplemental convergence does not change that legacy decision. The existing PyVista convergence maps label the individual scheduled primary QoI result, not the overall study or common-grid result. Stress-only images are not convergence maps.
 
-In `study.json`, `status` is the numerical screen. Check `verified_pass` for a replay-confirmed PASS. New results start with `verification` set to `PENDING`. Run `python audit_round6.py --full` from this directory with all three checkpoints present. Replay records `RUNNING`, then `VERIFIED` or `FAILED`. A hard interruption can leave `RUNNING` with `verified_pass` false. Replay checks the original QoIs, reported maximum readings and material peaks. It does not certify the supplemental diagnostics.
+In `study.json`, `status` is the numerical screen. Check `verified_pass` for a replay-confirmed PASS. New results start with `verification` set to `PENDING`. Run `python audit_round6.py --full` from this directory with all three checkpoints present. Replay records `RUNNING`, then `VERIFIED` or `FAILED`. A hard interruption can leave `RUNNING` with `verified_pass` false. Replay recomputes the original QoIs, reported maximum readings, supplemental shear summaries, expanded interior and material peaks; it reconciles the six individual statuses and the combined study reporting with that evidence. This verifies scheduled samples and searches only, not continuous extrema. Existing checkpoints are unchanged; pre-patch pair reports must be regenerated because the comparison source stamp changed.
 
 The solver and Round 6 launcher use the same output directory. Set `FEM_HEX64_OUTPUT_ROOT` to the absolute parent of `redwood_1500` for external results. Otherwise the root defaults to the repository's `outputs` directory. Refresh both pair reports after updating source files. Keep a separate copy of historical outputs.
 
@@ -117,3 +119,7 @@ path for near-limit batches. No sample decisions are cached between runs.
 The stress-loop ETA excludes subsequent validation, shear diagnostics and
 the optional dense replay. If the refresh succeeds and the replay is
 interrupted, rerun only the replay command above.
+
+### Staged replay and common-grid workers
+
+Use the root `verify_local.ps1 -Replay -Stage Pairs`, then `-ResumeRoot <printed-output-root> -Stage Common`, then `-Stage Audit` with the same `-ResumeRoot`. `-Stage D2D3` resumes after a completed D1-D2 pair. Completed pair transactions survive an interrupted common-grid calculation; combined status is published only after both common grids pass integrity checks (a complete numerical FAIL is valid evidence). The legacy `shear_average.py --refresh` remains supported; `--pair 2 --pairs-only` and `--pair 3 --pairs-only` publish separately, and `--finalize` validates both before building the common evidence. `--workers` now also controls ordered common-grid batches. Replay still independently checks every dense pair sample and recomputes both common grids. No sample or material limit is skipped. Changes to comparison source invalidate previous comparison evidence, not compatible solver checkpoints.

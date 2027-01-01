@@ -6,6 +6,7 @@ import numpy as np
 import pyvista as pv
 import compare as c
 import mesh
+import solve
 from neighborhood_means import boxes, NAMES, ORDERS
 
 
@@ -59,6 +60,12 @@ def show(base,ids,active,pct,fixed,title,path,save):
         p.show(full_screen=True)
 
 
+def check_archive(folder,report,base):
+    mesh.require(report.get("mesh_id") == solve.fingerprint(base)
+                 and report.get("archive_sha256") == c.checks.file_hash(folder/"means.npz"),
+                 "Wrong mesh or altered neighborhood archive. Regenerate neighborhood_means.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory",type=Path)
@@ -73,6 +80,7 @@ def main():
         mesh.require(report["stamps"]==[c.pair_stamp(i) for i in (2,3)] and
                      report["floor_psi"]==c.FLOOR and report["limit_pct"]==c.LIMIT,
                      "Stale neighborhood report")
+        check_archive(folder,report,base)
         with np.load(folder/"means.npz",allow_pickle=False) as data:
             raw = data["means"]
             mesh.require(np.array_equal(ids,data["ids"]) and tuple(data["fields"])==NAMES
@@ -93,7 +101,7 @@ def main():
                          "Mean data disagree with summary")
             title = f"Redwood 1500 lbf | {pair} | {name} | D1 volume means | rings {args.ring}"
             if row["screen"]=="RECHECK":
-                title += " | RECHECK quadrature"
+                title += " | RECHECK | estimated values only"
             show(base,ids,active,pct,fixed,title,
                  folder/f"{pair}_{name}_ring{args.ring}.png",args.save)
 

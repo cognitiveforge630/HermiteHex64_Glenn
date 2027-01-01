@@ -136,6 +136,27 @@ def test_replay_and_live_revalidation(tmp_path, monkeypatch):
         np.savez(binary, **arrays)
         report["sha256"][".npz"] = c.checks.file_hash(binary)
         pair.write_text(json.dumps(report))
+    saved = json.loads(pair.read_bytes())
+    original = saved["supplemental_shear"]
+    original_results = saved["qoi_results"]
+    alter(lambda r: r["qoi_results"]["shear_yz"].update(status="FAIL"))
+    with pytest.raises(ValueError, match="QoI reporting summary mismatch"):
+        audit_round5.replay(c, tmp_path, 2, False)
+    alter(lambda r: r.update(qoi_results=original_results))
+    alter(lambda r: r["supplemental_shear"]["absolute_xz"].update(
+        failed=1, max_pct=37.5, status="FAIL"))
+    with pytest.raises(ValueError, match="Invalid eligibility/failure counts"):
+        audit_round5.replay(c, tmp_path, 2, False)
+    # Also forge a structurally consistent report and its derived QoI row.
+    # A summary-only validator would accept it; dense replay must still reject it.
+    def forge_shear(r):
+        r["supplemental_shear"]["absolute_xz"].update(
+            eligible=1, failed=1, max_pct=37.5, status="FAIL")
+        r.update(c.qoi_reporting.pair_fields(r))
+    alter(forge_shear)
+    with pytest.raises(ValueError, match="Supplemental shear"):
+        audit_round5.replay(c, tmp_path, 2, False)
+    alter(lambda r: r.update(supplemental_shear=original, qoi_results=original_results))
     alter(lambda r: r["shear"].update(coarse_psi=1.))
     assert audit_round5.replay(c, tmp_path, 2, False) > 0
     alter(lambda r: r["sampled_psi"][1].update(shear_parallel=0.))
@@ -209,3 +230,48 @@ def test_early_rejection_of_invalid_mesh_selection():
                             env=dict(os.environ, HEX64_MESH="refind"),
                             capture_output=True, text=True)
     assert result.returncode and "HEX64_MESH must be" in result.stderr
+
+
+@pytest.mark.parametrize("case", ["impossible_pass", "sign_reversal", "separate_points"])
+def test_axial_eligibility_guard(tmp_path, monkeypatch, case):
+    """BUG-028: exercise the Redwood mask guard independently of shared I/O."""
+    from hashlib import sha256
+    flags = np.zeros((1, 3, 174), dtype=np.uint8)
+    flags[0, :, 0] = (128, 64 if case == "separate_points" else 128, 128)
+    failures = np.zeros_like(flags)
+    where = np.zeros((1, 3), dtype=int)
+    worst = np.zeros((1, 3))
+    if case == "separate_points":
+        where[0, 1] = 1
+    if case == "sign_reversal":
+        failures[0, :2, 0] = 128
+        worst[0, :2] = 100.
+    counts = np.stack([np.bitwise_count(bits).sum(axis=2)
+                       for bits in (flags, failures)])
+    np.savez(tmp_path / "D1_D2.npz", eligible_bits=flags, failed_bits=failures,
+             counts=counts, where=where, worst=worst)
+    peak = 100. if case == "sign_reversal" else 0.
+    peaks = {key: dict(maximum=peak if key == "change_pct" else 0.,
+                       failed=key == "change_pct" and peak > 2,
+                       element=0, local=[0., 0., 0.])
+             for key in (*c.REFERENCES, "change_pct")}
+    report = dict(samples_per_component=1387, within_references=True,
+                  eligibility_sha256=sha256(flags).hexdigest(),
+                  interior=dict(peaks=peaks, passed=peak == 0, has_eligible=True),
+                  supplemental_shear={key: dict(eligible=1, failed=0, max_pct=0., status="PASS")
+                                      for key in ("absolute_xz", "resultant")})
+    for j, key in enumerate(c.FIELDS):
+        maximum = float(worst[0, j])
+        report[key] = dict(eligible=1, failed=int(maximum > 2),
+                           max_pct=maximum, passed=maximum <= 2)
+    report.update(c.qoi_reporting.pair_fields(report))
+    # The common archive validation is tested elsewhere; isolate the additional
+    # axial overlap rule with identical eligible counts in every case.
+    monkeypatch.setattr(c.checks, "validate_pair", lambda *args: peak == 0)
+    args = (tmp_path, 2, report, SimpleNamespace(beam=np.ones(1, bool)),
+            "synthetic", c.POINTS, c.REFERENCES)
+    if case == "impossible_pass":
+        with pytest.raises(ValueError, match="Contradictory axial eligibility"):
+            c.validate_pair(*args)
+    else:
+        assert c.validate_pair(*args) is (peak == 0)

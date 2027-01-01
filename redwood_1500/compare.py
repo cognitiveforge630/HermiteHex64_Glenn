@@ -5,9 +5,9 @@ import argparse
 import os
 import sys
 if __package__:
-    from . import coverage_checks, integration
+    from . import coverage_checks, integration, qoi_reporting
 else:
-    import coverage_checks, integration
+    import coverage_checks, integration, qoi_reporting
 import json
 from hashlib import sha256
 from pathlib import Path
@@ -139,7 +139,7 @@ def verify_coverage(m, ids, seen, expected=1):
 
 
 _SOURCES = tuple(Path(mod) for mod in (__file__, tensor.__file__, checks.__file__,
-                                      coverage_checks.__file__, integration.__file__))
+                                      coverage_checks.__file__, integration.__file__, qoi_reporting.__file__))
 if os.environ.get('HEX64_NESTED') == '1':
     _SOURCES += (Path(nested_refinement.__file__),)
 _IMPORTED = tuple(path.read_bytes() for path in _SOURCES)
@@ -206,6 +206,7 @@ def collect_peaks(mesh, field, ids, stress, peaks, reference, geometry):
     for key, limit in REFERENCES.items():
         near |= abs(magnitudes[key] - limit) <= 1e-7 + 1e-9*limit
     if near.any():
+        exact = {}
         jets = local(mesh, field, ids, centered=False).reshape(-1,8,8,8,3)
         for row in np.flatnonzero(near.any(axis=1)):
             if geometry is None:
@@ -218,15 +219,20 @@ def collect_peaks(mesh, field, ids, stress, peaks, reference, geometry):
             affine = checks._affine_gradient(jets[row], width)
             indices = np.flatnonzero(near[row])
             if affine is not None:
-                stress[row, indices] = checks.precise_stress(
-                    jets[row], width, offset, size, POINTS[indices[0]], D, affine)
+                s = checks.precise_stress(
+                    jets[row], width, offset, size, POINTS[indices[0]], D, affine, rational=True)
+                stress[row, indices] = s
+                for index in indices:
+                    exact[row,index] = s
             else:
                 for index in indices:
-                    stress[row,index] = checks.precise_stress(
-                        jets[row], width, offset, size, POINTS[index], D, None)
+                    stress[row,index] = exact[row,index] = checks.precise_stress(
+                        jets[row], width, offset, size, POINTS[index], D, None, rational=True)
         require(np.isfinite(stress).all() and np.allclose(stress, reference,
                 atol=1e-7, rtol=1e-9), "Inconsistent material precision recheck")
         magnitudes = material_values(stress)
+        for (i,j),s in exact.items():
+            coverage_checks.exact_material(magnitudes,i,j,s,REFERENCES)
     for key, values in magnitudes.items():
         peaks[key] = max(peaks.get(key, 0.0), float(values.max()))
     return components(stress[:, :, [2, 4]])
@@ -299,6 +305,7 @@ def validate_pair(root, level, report, mesh, stamp, points, references):
                     and report.get("outside_shear_failures") ==
                     int(((counts[1,:,2] > 0) & ~in_patch(mesh, data["ids"])).sum()),
                     "Contradictory pointwise decision")
+    qoi_reporting.validate_fields(report, qoi_reporting.pair_fields(report))
     return passed
 
 
@@ -497,7 +504,7 @@ def compare(level, output=None, *, workers=0):
         item["status"] = ("FAIL" if item["failed"] else
                           "PASS" if item["eligible"] else "INSUFFICIENT_DATA")
     supplemental["signed_yz"]["reversals"] = reversals
-    interior = coverage_checks.interior(sys.modules[__name__], (a,u), (b,v))
+    interior = coverage_checks.interior(sys.modules[__name__], (a,u), (b,v), workers=workers)
     report = dict(
         interior=interior,
         supplemental_shear=supplemental,
@@ -535,6 +542,7 @@ def compare(level, output=None, *, workers=0):
             element=int(ids[i]),
             xyz=coordinate.tolist(),
         )
+    report.update(qoi_reporting.pair_fields(report))
     np.savez_compressed(
         prefix.with_suffix(".npz"),
         summary=json.dumps(report, allow_nan=False),
@@ -552,6 +560,7 @@ def compare(level, output=None, *, workers=0):
     report["status"] = pair_status(report)
     prefix.with_suffix(".json").write_text(json.dumps(report, indent=2, allow_nan=False))
     print(json.dumps(report, indent=2), flush=True)
+    qoi_reporting.print_pair(report)
     return report
 
 
@@ -559,8 +568,9 @@ def study_status(reports, common=None):
     """Combine validated pointwise decisions with both material screens."""
     require([r["pair"] for r in reports] == ["D1_D2", "D2_D3"], "Missing density pair")
     states = [pair_status(r) for r in reports]
-    if common is not None:
-        states.append(common["status"])
+    require(isinstance(common,dict) and common.get("status") in
+            ("PASS","FAIL","INSUFFICIENT_DATA"), "Missing or unknown common status")
+    states.append(common["status"])
     return "FAIL" if "FAIL" in states else (
         "INSUFFICIENT_DATA" if "INSUFFICIENT_DATA" in states else "PASS")
 
@@ -586,9 +596,10 @@ if __name__ == "__main__":
                 validate_pair(output, i, r, read(i), pair_stamp(i), POINTS, REFERENCES)
             common = coverage_checks.common(sys.modules[__name__], [load(i) for i in (1,2,3)], output)
             status = study_status(reports, common)
-            (output / "report.json").write_text(
-                json.dumps(dict(status=status, pairs=reports, common_d3=common), indent=2)
-            )
+            result = dict(status=status, pairs=reports, common_d3=common,
+                          **qoi_reporting.study_fields(reports, common))
+            (output / "report.json").write_text(json.dumps(result, indent=2, allow_nan=False))
+            qoi_reporting.print_study(result)
         require(all(r["stamp"] == pair_stamp(i) for i, r in zip(levels, reports)),
                 "Inputs changed before publication")
     if args.pair:
