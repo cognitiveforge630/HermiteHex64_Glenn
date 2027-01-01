@@ -6,6 +6,10 @@ BUG-001 through BUG-048 were recorded on 2026-12-27. Later entries identify the 
 
 Reviewed [main at b66ffc6](https://github.com/cognitiveforge630/HermiteHex64_Glenn/tree/b66ffc6b77a1066ab44f55c896aab16794d2fb54). **Patched** entries are BUG-049 and BUG-052. **Unpatched** entries are BUG-050, BUG-051 and BUG-053 through BUG-056. The [averaging counterexample](#bug-053-averaging-can-report-a-3-percent-change-within-tolerance) affects interpretation of the supplemental heatmaps. The recorded pointwise study remains FAIL. No production solve or full replay was run in this review.
 
+## Supplemental shear review on 2026-12-28
+
+BUG-057 and BUG-058 are **UNPATCHED**. Both tests used synthetic Hermite fields on nested unit cubes with 1, 8 and 64 cells, Python execution without Numba acceleration, and synthetic checkpoint loading and stamps. Neither test establishes an error in the published D3 stresses or changes the recorded study FAIL.
+
 ## Redwood follow-up on 2026-12-28
 
 **Patched in Redwood** identifies the implementation changes in this revision. Historical reproductions below describe the earlier code. These entries remain subject to production verification. The tests used synthetic fields and fresh tagged meshes. No archived production fields were replayed and no published stresses were revised.
@@ -90,6 +94,8 @@ See [follow-up tests](../redwood_1500/test_repairs.py) and [Redwood tests](../re
 | BUG-054 | D1-YZ | High | [Missing checkpoint leaves an active PASS after revalidation](#bug-054-missing-checkpoint-leaves-an-active-pass-after-revalidation) | Mark disproven evidence stale before returning the error. | **UNPATCHED** · Reproduced during finalization. |
 | BUG-055 | D1-YZ | Medium | [Study helper accepts missing or unknown common status](#bug-055-study-helper-accepts-missing-or-unknown-common-status) | Require complete common-grid evidence for a combined PASS. | **UNPATCHED** · Reproduced by direct API call. |
 | BUG-056 | D1-YZ | Critical | [Sampled material exceedance escapes acceptance](#bug-056-sampled-material-exceedance-escapes-acceptance) | Include material maxima from every evaluated location in acceptance and replay. | **UNPATCHED** · Synthetic false PASS reproduced. |
+| BUG-057 | D1-YZ | Critical | [Full pair replay accepts false supplemental shear results](#bug-057-full-pair-replay-accepts-false-supplemental-shear-results) | Recompute supplemental statistics during replay. | **UNPATCHED** · Reproduced with altered summaries. |
+| BUG-058 | D1-YZ | Medium | [Resultant shear rounds down at the material limit](#bug-058-resultant-shear-rounds-down-at-the-material-limit) | Compare exact squared magnitudes before rounding. | **UNPATCHED** · Synthetic false PASS reproduced. |
 
 ### BUG-049 Fresh mesh generation stops on an empty results folder
 
@@ -160,6 +166,33 @@ The preceding audit reported a synthetic three-density test with 1, 8 and 64 nes
 The additional common-grid stress readings are not incorporated into the material maxima. Unlike an unsampled interior peak, this exceedance was already evaluated. Include all evaluated material readings in the rated decisions, preserve their density and physical location, and independently replay the expanded material checks. Add a regression requiring the reported counterexample to fail and a below-limit control to pass.
 
 The preceding audit did not establish an exceedance in the published Redwood study. No production solve or replay was performed for this register update; the synthetic result is recorded from that audit, not newly reproduced here. Exact synthetic field coefficients were not supplied in the audit summary.
+
+### BUG-057 Full pair replay accepts false supplemental shear results
+
+**UNPATCHED** · Critical · [Supplemental calculations](../redwood_1500/compare.py#L311-L329) · [Pair replay](../redwood_1500/audit_round5.py#L68-L124)
+
+In the synthetic D1 → D2 comparison described below, all 11,096 eligible XZ samples failed the 2% screen. Maximum changes were 37.5000% for absolute XZ and 11.8309% for resultant shear. The original full pair replay reported zero discrepancies.
+
+To simulate an incorrect report writer, set both supplemental summaries to zero failures, zero maximum change and PASS in the pair JSON and embedded NPZ summary. Refresh the NPZ checksum in the JSON. Leave the displacement fields and primary evidence unchanged. Full D1 → D2 pair replay again returned zero discrepancies. The test required internally consistent altered records. It does not show that an isolated JSON edit escapes detection.
+
+Replay checks primary QoIs and material peaks without independently reconstructing the supplemental summaries. Recompute signed YZ, absolute XZ and resultant eligibility, failures, maxima and statuses, plus YZ reversals. Require the altered case to fail replay and the original case to pass. Keep supplemental outcomes separate from primary acceptance.
+
+### BUG-058 Resultant shear rounds down at the material limit
+
+**UNPATCHED** · Medium · [Stress conversion](../study_checks.py#L433-L459) · [Material peaks](../redwood_1500/compare.py#L199-L233) · [Interior checks](../redwood_1500/coverage_checks.py#L130-L148)
+
+For both reproductions use unit-cube coordinates and fill the Hermite values and derivatives from these fields, using the Redwood stiffness matrix D and ordinary float64 division for the coefficients.
+
+~~~python
+# A = 96 on D1 and 60 on D2 and D3
+ux = (A / D[5, 5]) * (z - z*z/4)
+uy = (128 / D[4, 4]) * (z - z*z/4)
+uz = 2e-5 * (x - 0.5) * z
+~~~
+
+At the D1 origin, calling `precise_stress(..., rational=True)` on the stored derivatives gives a squared YZ/XZ resultant strictly above 160². The magnitude exceeds 160 psi by approximately 5.49 × 10⁻¹⁵ psi. Conversion to float before the material decision yields 160.0 psi. Both pairs, the common screen and the combined study returned PASS. Full pair replays returned zero discrepancies across 11,096 and 88,768 samples per component.
+
+The difference is physically negligible but reverses a strict threshold decision. BUG-012 concerned rejection at equality. Here an above-limit value is accepted. Preserve the exact comparison of `YZ² + XZ²` against the squared limit through acceptance and replay. Test equality and values immediately above and below it, rounding only for display.
 
 ### BUG-014 Mesh-dependent clamp transition
 
