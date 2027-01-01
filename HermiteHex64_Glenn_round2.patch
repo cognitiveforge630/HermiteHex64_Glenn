@@ -1,0 +1,1601 @@
+diff --git a/checkpoint_compatibility.json b/checkpoint_compatibility.json
+--- a/checkpoint_compatibility.json
++++ b/checkpoint_compatibility.json
+@@ -1,13 +1,79 @@
+ {
+-  "6c9c9a9b3a0156167a1833d1dac6aa591cb87f7b0b02023f24c17c3bbfa139a4": "3abfa854080259333b3270421c7956474ee5f99503677d12f733893bd293fddd",
+-  "65a22c7bfef13e3e40609d2144670b6810949c6b0ab6728f6fb5acb37847a8ba": "2ccc3434603051843752ba901a1b8e2d4cf35f91a31ed78d9d18b0209adb9199",
+-  "822869662050caabe54b9f38967cfaa087a37bd0e6d09d937e75750c5cc2cd84": "ec9931f821ec8bd23c0ed7a46e1aeeec64284e686cc52d85cd711e55da2c8009",
+-  "43ddccbd75b1c4f394b21d7194df54fdb3a0651d9adaf167516846b5599a9e80": "59ed69548e5d2ff18ac0fe7cde00cec5c6ec68cd75952ea9ad31d76ca4c75db3",
+-  "7d62bfbb076ec28af0ca17fee211b0ff459583463646c9c5ea5fe5d29e3f8d72": "ab33491cb6e7f80b3a28ad318ee32b1bbc9f8db21ad6fb781902aeb2ccb85ae0",
+-  "0d61bdc1bf2b0f0934b58fea588ccea2c962f8604bd960f23d588568e71f6a65": "efacdfa6587a8b1f3e8d5f2a12daf770909a33b7a5b267b063cb017905213ef2",
+-  "63e33aa79af2ddce924bfdb4c6714cd220bd25c75d1eb72bbda9aad18752003b": "c7cc65b182293f71abc52adaa29d1b8dfc286a19dc79b4babd8055844d325961",
+-  "8dd9a5b0c8714ef482aace48783b5fbcfcec49fe105378dd32002c1a5477953c": "d31a817bfee5f764f3e276e033a8ffbc45c6ac0ace47977f2be6206205f22584",
+-  "a3b9f34112ba1811219cc9bfd3d4adc3b44a26087d817d9ea6390e340a789709": "372caa56ce0972a2f9f4fc4620978422fa762179bed47f69780e6eb7e000cf73",
+-  "3ada7f0a668976cb8a9f8009c0021f5284f472338884f02b2fe5235fbd7c036d": "f0a221cdd0db564500f31d7ca709300d452963661401b3f14dbb51d475aa7bae",
+-  "75b368d23201b41de65fcd947744ee5dd5a7fef3225eba23c7f1e3a316503941": "8b55a6ab058afebc46c2df3feee18ad812e76dc7614d3b8298fcc75874b51a23"
++  "a95313ce593d33d0a18dd89bcb84223aa61bdd5ef45b3733db90f4be6d0a54f6": [
++    "3abfa854080259333b3270421c7956474ee5f99503677d12f733893bd293fddd",
++    "0f85c3029e5a9c1771d10291a1370e5f68dd376851eee43f894c4d66748d7e78",
++    1,
++    8.318811193947211e-11,
++    173
++  ],
++  "6637bcfaba74c711c381afd71fa1af460e69e923690a704ddb61b818f6c71f2e": [
++    "2ccc3434603051843752ba901a1b8e2d4cf35f91a31ed78d9d18b0209adb9199",
++    "3a5a5f2df4672115c044d50c1fdc46c4a030c2c840d34cfeaf3a13e9724db997",
++    2,
++    1.0107811068943708e-10,
++    202
++  ],
++  "2120f47c8538e37ee337c65934583e9ebfa0994f892a0ee95b87253437d85767": [
++    "ec9931f821ec8bd23c0ed7a46e1aeeec64284e686cc52d85cd711e55da2c8009",
++    "5fda6784fdf66edd81c362a4fb64d2501b4545c268e640c679e2fb365a8ab6b7",
++    1,
++    8.599327993884582e-11,
++    173
++  ],
++  "b29a21d82307520e974958f7d6d65d60d6a535db3e744e0653c243278057d00b": [
++    "59ed69548e5d2ff18ac0fe7cde00cec5c6ec68cd75952ea9ad31d76ca4c75db3",
++    "a5d9ea8e893f63cb9452ed1d4e328d3fbfc4ff5adbff272050d281b0964ebe5c",
++    2,
++    9.175009284750941e-11,
++    203
++  ],
++  "f7546e0666232746d4141e9e8ad5f07105ef5714bf4ed558063c3015bdc96368": [
++    "ab33491cb6e7f80b3a28ad318ee32b1bbc9f8db21ad6fb781902aeb2ccb85ae0",
++    "594c7deb73a3e56922835936a05b32c96c1f145a5629a7230c0981c198240e3a",
++    1,
++    8.931569803507807e-11,
++    173
++  ],
++  "87715e8efa671b73b5a322922db6945c456a8bd3f25324ead4bfcecb35db8a3c": [
++    "efacdfa6587a8b1f3e8d5f2a12daf770909a33b7a5b267b063cb017905213ef2",
++    "6c54aac71581c1ebc28873a5c9de7a928ca32fc07165ec68e1fb329ace8b0694",
++    2,
++    1.011099197150707e-10,
++    201
++  ],
++  "160cfb8d99565e982ed3b4c7585cf5ed9d38de8ea7607b48ac1daca0547b568d": [
++    "c7cc65b182293f71abc52adaa29d1b8dfc286a19dc79b4babd8055844d325961",
++    "46202b7f640135e37d0ccf71e65515eefe7c1d6f64565d17994e65d5d3398a64",
++    1,
++    8.201484818216699e-11,
++    173
++  ],
++  "e4d554f9515e56f89b13c694c33dabbe50785a16a70836c8b528633ebf600a10": [
++    "d31a817bfee5f764f3e276e033a8ffbc45c6ac0ace47977f2be6206205f22584",
++    "37830da44e7007c0f21f0c575d8c57273fc1114ea0155d88a82a3711afbfa0fa",
++    2,
++    9.620251225321564e-11,
++    200
++  ],
++  "d981e4c5725a8e0feea931dc92116b5d6f36df616aee3064c1b61f4feb543c5a": [
++    "372caa56ce0972a2f9f4fc4620978422fa762179bed47f69780e6eb7e000cf73",
++    "5a866c4ffae8bf99c4a31ec346125596099767f839795f0a734deacd144a06ff",
++    1,
++    8.831776597996485e-11,
++    172
++  ],
++  "c11c88076616a230ceea82f87cbd21d72a752c1e5f0f9f1d10afb8007d74012a": [
++    "f0a221cdd0db564500f31d7ca709300d452963661401b3f14dbb51d475aa7bae",
++    "683a99e8c1b972435ff4a67e7a9f27584db5a1fa352bbef7ba2fdec53b8e10f4",
++    2,
++    1.0134776249725275e-10,
++    199
++  ],
++  "554da5d39e7211fa3c31e6d39ec492d80b14f219cfe422cbd177e00db998638a": [
++    "8b55a6ab058afebc46c2df3feee18ad812e76dc7614d3b8298fcc75874b51a23",
++    "0512790415611dabb499ac2fd310199a5339b5324cf19862d347ae0e1b3a5714",
++    3,
++    1.1180966610316607e-10,
++    261
++  ]
+ }
+diff --git a/compare.py b/compare.py
+--- a/compare.py
++++ b/compare.py
+@@ -171,15 +171,6 @@
+         "Inconsistent point failure counts",
+     )
+     prefix = RESULTS / f"D{level - 1}_D{level}"
+-    np.savez_compressed(
+-        prefix.with_suffix(".npz"),
+-        stamp=stamp,
+-        ids=ids,
+-        worst=worst,
+-        where=where,
+-        failed_bits=masks,
+-        counts=counts,
+-    )
+     bad = np.any(worst > LIMIT, axis=1)
+     np.savetxt(
+         prefix.with_suffix(".csv"),
+@@ -225,6 +216,19 @@
+             element=int(ids[i]),
+             xyz=coordinate.tolist(),
+         )
++    np.savez_compressed(
++        prefix.with_suffix(".npz"),
++        summary=json.dumps(report, allow_nan=False),
++        stamp=stamp,
++        ids=ids,
++        worst=worst,
++        where=where,
++        failed_bits=masks,
++        counts=counts,
++    )
++    report["sha256"] = {ext: checks.file_hash(prefix.with_suffix(ext))
++                        for ext in (".npz", ".csv")}
++    checks.validate_pair(RESULTS, level, report, b, pair_stamp(level), POINTS, None)
+     print(json.dumps(report, indent=2), flush=True)
+     return report
+ 
+@@ -242,7 +246,10 @@
+     with threadpool_limits(2):
+         reports = [compare(i) for i in ([args.pair] if args.pair else (2, 3))]
+     if not args.pair:
+-        status = "PASS" if all(r["passed"] for r in reports) else "FAIL"
++        from mesh import read
++        decisions = [checks.validate_pair(RESULTS, i, r, read(i), pair_stamp(i), POINTS, None)
++                     for i, r in enumerate(reports, 2)]
++        status = "PASS" if all(decisions) else "FAIL"
+         (RESULTS / "report.json").write_text(
+             json.dumps(dict(status=status, pairs=reports), indent=2)
+         )
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -15,7 +15,13 @@
+ 
+ Each comparison checks the original stress operators against an independent Hermite basis built from Lagrange products. It checks every batch on both element sides and counts visits to each fine cell and coarse parent. The cross-check adds comparison time. Original readings determine eligibility and convergence.
+ 
+-The checkpoint compatibility table maps exact post-patch model fingerprints to the 11 verified pre-patch fingerprints for the same meshes and physics. Field digests and residual checks still apply. Previous comparison stamps expire with the new checks. Recompare both pairs before using the QoI viewer or publishing results. Saving a replacement checkpoint invalidates dependent reports, comparisons and images before publishing the new field.
++## Checkpoint and report integrity
++
++At startup the solver records the source fingerprint and the loaded physics. Before solving and before publishing a checkpoint it verifies those inputs again. If they change, restart Python with the intended inputs. A rejected save leaves the existing checkpoint in place.
++
++Version 2 records the density, end force, weight density, elastic matrix in psi, support model and numerical settings for that support. Its digest binds these parameters and the model, residual, iteration count, shape, little-endian float64 dtype and C layout to the field bytes. The compatibility table permits only the 11 audited older fields with matching mesh, source, metadata and digest.
++
++Old comparison reports must be regenerated from the verified checkpoints before use. The validator checks the pair NPZ and failed-cell CSV against their hashes, packed flags, counts, sampled maxima and original IDs. A complete comparison outside tolerance is a FAIL. Missing or contradictory evidence stops publication of the combined result. SHA-256 detects inconsistent files and does not authenticate a publisher.
+ 
+ ## Refined workflow
+ 
+diff --git a/solve.py b/solve.py
+--- a/solve.py
++++ b/solve.py
+@@ -6,19 +6,29 @@
+ from scipy.sparse.linalg import cg, LinearOperator
+ from threadpoolctl import threadpool_limits
+ from mesh import read, RESULTS, HERE, require
++import hex64
+ from hex64 import System, support
+ 
+ 
+ import study_checks as checks
+ 
+ 
++_SOURCE = checks.source_id(HERE)
++_PARAMETERS = checks.physics(hex64, trace=False)
++
++
+ def fingerprint(m):
+-    d = sha256()
+-    for name in ("basis", "mesh", "hex64", "fast", "solve"):
+-        d.update((HERE / (name + ".py")).read_bytes())
++    require(checks.source_id(HERE) == _SOURCE and
++            checks.physics(hex64, trace=False) == _PARAMETERS,
++            "Solver source or parameters changed. Restart Python.")
++    d = sha256((_SOURCE + _PARAMETERS).encode())
+     for a in (m.xyz, m.cells, m.free):
+         d.update(a.tobytes())
+     return d.hexdigest()
++
++
++def field_shape(m):
++    return tuple(2 * len(support(a)) for a in m.axes) + (3,)
+ 
+ 
+ def plan(m):
+@@ -38,7 +48,9 @@
+ 
+ def save(m, i, interval):
+     # Check nested output creation and write access before spending time on PCG.
+-    from tempfile import TemporaryFile
++    from tempfile import TemporaryFile, NamedTemporaryFile
++    from pathlib import Path
++    model = fingerprint(m)
+     RESULTS.mkdir(parents=True, exist_ok=True)
+     with TemporaryFile(dir=RESULTS) as probe:
+         probe.write(b"ok")
+@@ -83,17 +95,19 @@
+ 
+     print(f"Converged after {steps} iterations. Restoring full field...", flush=True)
+     v = reconstruct(system.expand(u))
+-    tmp = RESULTS / f"D{i}.tmp.npz"
+-    np.savez(
+-        tmp,
+-        v=v,
+-        model=fingerprint(m),
+-        digest=sha256(v).hexdigest(),
+-        residual=residual,
+-        steps=steps,
+-    )
+-    checks.invalidate_checkpoint(RESULTS, i)
+-    tmp.replace(RESULTS / f"D{i}.npz")
++    checks.check_field(v, field_shape(m))
++    require(model == fingerprint(m), "Model changed during solve")
++    digest = checks.field_digest(v, model, _PARAMETERS, i, float(residual), steps)
++    with NamedTemporaryFile(dir=RESULTS, suffix=".tmp.npz", delete=False) as handle:
++        tmp = Path(handle.name)
++    try:
++        np.savez(tmp, v=v, model=model, parameters=_PARAMETERS, version=2,
++                 level=i, digest=digest, residual=residual, steps=steps)
++        require(model == fingerprint(m), "Model changed during checkpoint write")
++        checks.invalidate_checkpoint(RESULTS, i)
++        tmp.replace(RESULTS / f"D{i}.npz")
++    finally:
++        tmp.unlink(missing_ok=True)
+     print("Saved", RESULTS / f"D{i}.npz", flush=True)
+     print("Quarter-system true relative residual", residual, flush=True)
+ 
+@@ -102,14 +116,8 @@
+     m = read(i)
+     with np.load(RESULTS / f"D{i}.npz") as data:
+         v = data["v"]
+-        require(
+-            checks.compatible(data["model"], fingerprint(m))
+-            and data["digest"] == sha256(v).hexdigest()
+-            and 0 <= data["residual"] <= 1e-8
+-            and v.shape == tuple(2 * len(support(a)) for a in m.axes) + (3,)
+-            and np.isfinite(v).all(),
+-            "Invalid or stale state",
+-        )
++        checks.check_field(v, field_shape(m))
++        checks.check_checkpoint(data, v, fingerprint(m), _PARAMETERS, i)
+     return m, v
+ 
+ 
+diff --git a/study_checks.py b/study_checks.py
+--- a/study_checks.py
++++ b/study_checks.py
+@@ -1,102 +1,239 @@
+-"""Shared checks for the five independently launched Hex64 studies."""
+-
+-from pathlib import Path
+-import json
+-import numpy as np
+-
+-
+-def compatible(saved, current):
+-    if saved == current:
+-        return True
+-    # Only the exact model/mesh pairs verified before the output-only solver patch.
+-    mapping = json.loads(Path(__file__).with_name("checkpoint_compatibility.json").read_text())
+-    return mapping.get(current) == str(saved)
+-
+-
+-def invalidate_pair(root, level):
+-    pair = f"D{level-1}_D{level}"
+-    names = ["study.json", "report.json", pair + ".json", pair + ".npz",
+-             pair + ".csv", pair + "_shear_average.csv"]
+-    names.extend(f"{pair}_{field}.png" for field in ("tension", "compression", "shear"))
+-    if level == 2:
+-        names.append("before_after.csv")
+-    for name in names:
+-        (root / name).unlink(missing_ok=True)
+-
+-
+-def invalidate_checkpoint(root, level):
+-    """Invalidate before publishing a checkpoint. Abort replacement on cleanup error."""
+-    for pair in (2, 3):
+-        if level in (pair - 1, pair):
+-            invalidate_pair(root, pair)
+-    # Both shear diagnostics use D1 physical volumes.
+-    if level == 1:
+-        for suffix in (".json", "_shear_average.csv"):
+-            (root / ("D2_D3" + suffix)).unlink(missing_ok=True)
+-    for field in ("von_mises", "compression", "tension", "shear"):
+-        (root / f"D{level}_{field}_psi.png").unlink(missing_ok=True)
+-
+-
+-def _line(t, width):
+-    """Cardinal Hermite basis from Lagrange products, independent of basis.py."""
+-    nodes = np.arange(4) / 3
+-    u = t[:, None] - nodes
+-    L = np.ones_like(u)
+-    dL = np.zeros_like(u)
+-    slope = np.zeros(4)
+-    for i in range(4):
+-        for j in range(4):
+-            if i == j:
+-                continue
+-            w = 1 / (nodes[i] - nodes[j])
+-            slope[i] += w
+-            dL[:, i] = w * (L[:, i] + u[:, j] * dL[:, i])
+-            L[:, i] *= u[:, j] * w
+-    v = np.stack(((1 - 2*slope*u)*L**2, width*u*L**2), -1)
+-    g = np.stack(((-2*slope*L**2 + 2*(1-2*slope*u)*L*dL)/width,
+-                  L**2 + 2*u*L*dL), -1)
+-    return v.reshape(len(t), 8), g.reshape(len(t), 8)
+-
+-
+-def reference(points, op, width, offset, size, D, full):
+-    """Check every stress column, even when the solved field is constant."""
+-    grid = np.indices((11,)*3).reshape(3, -1).T * 0.1
+-    nodes = np.indices((4,)*3).reshape(3, -1).T
+-    extra = nodes[((nodes == 1) | (nodes == 2)).any(axis=1)] / 3
+-    canonical = np.vstack((grid, extra))
+-    if not np.array_equal(points, canonical):
+-        raise ValueError("Unexpected sample positions or ordering")
+-    t = (offset + canonical * size) / width
+-    factors = [_line(x, w) for x, w in zip(t.T, width)]
+-    n = 6 if full else 2
+-    if op.shape != (1536, 1387*n) or not np.isfinite(op).all():
+-        raise ValueError("Invalid stress operator")
+-    actual = op.reshape(512, 3, 1387, n)
+-    expected = np.zeros((512, 3, 1387, 2))
+-    for axis in range(3):
+-        a, b, c = [f[int(i == axis)] for i, f in enumerate(factors)]
+-        grad = (a[:, :, None, None] * b[:, None, :, None] *
+-                c[:, None, None, :]).reshape(1387, 512).T
+-        expected[:, axis, :, 0] = grad * D[2, axis]
+-        if axis:
+-            expected[:, 3-axis, :, 1] = grad * D[4, 4]
+-    for j, column in enumerate((2, 4) if full else (0, 1)):
+-        if not np.allclose(actual[..., column], expected[..., j], atol=1e-5, rtol=1e-9):
+-            raise ValueError("Incorrect stress sample or component in operator")
+-    return expected.reshape(1536, -1)
+-
+-
+-def verify_values(mesh, field, ids, ref, values):
+-    """Gather by the original VTK corner and check each side before screening."""
+-    if values.shape != (len(ids), 1387, 3) or not np.isfinite(values).all():
+-        raise ValueError("Missing or invalid point or component")
+-    origins = mesh.xyz[mesh.cells[ids, 0]]
+-    starts = [6*np.searchsorted(axis, x) for axis, x in zip(mesh.axes, origins.T)]
+-    i, j, k = (s[:, None] + np.arange(8) for s in starts)
+-    local = field[i[:, :, None, None], j[:, None, :, None], k[:, None, None, :]]
+-    stress = (local.reshape(len(ids), 1536) @ ref).reshape(len(ids), 1387, 2)
+-    zz, yz = stress.transpose(2, 0, 1)
+-    for j, expected in enumerate((np.maximum(zz, 0), np.maximum(-zz, 0), np.abs(yz))):
+-        # Cross-check only. Original unrounded readings decide eligibility and failure.
+-        if not np.allclose(values[..., j], expected, atol=1e-7, rtol=1e-9):
++"""Shared checks for the five independently launched Hex64 studies."""
++
++from pathlib import Path
++import json
++from hashlib import sha256
++import numpy as np
++
++
++def source_id(folder):
++    """Bind the loaded solver to its on-disk sources before starting work."""
++    h = sha256()
++    for name in ("basis", "mesh", "hex64", "fast", "solve"):
++        h.update((folder / (name + ".py")).read_bytes())
++    return h.hexdigest()
++
++
++def physics(model, trace):
++    if hasattr(model, "K_MAX"):
++        support = dict(kind="bilateral tapered Y bearing", pad_in=model.PAD_IN,
++                       k_max_lbf_in3=model.K_MAX, interval_in=[-1, 0])
++    elif hasattr(model, "THICKNESS"):
++        support = dict(kind="Y face trace plus Z0 interface springs", interval_in=[-1, 0],
++                       upper_inclusive=False, thickness_in=model.THICKNESS,
++                       k_lbf_in3=0.089 * model.E / model.THICKNESS)
++    else:
++        support = dict(kind="Y face trace" if trace
++                       else "nodal Y", interval_in=[-1, 0], upper_inclusive=True)
++    support.update(deep_fixed_z_below_in=-1, faces_y_in=[0, 8])
++    return json.dumps(dict(load_lbf=model.LOAD, weight_lbf_in3=model.WEIGHT,
++                           E_psi=model.E, D_psi=model.D.tolist(), support=support,
++                           traction="parabolic -Y on Z=12"), sort_keys=True, allow_nan=False)
++
++
++def field_digest(v, model, parameters, level, residual, steps):
++    header = json.dumps([2, model, parameters, level, residual, steps, v.dtype.str,
++                         v.shape, "C"], allow_nan=False)
++    h = sha256(header.encode())
++    h.update(v)
++    return h.hexdigest()
++
++
++def check_field(v, shape):
++    if (v.shape != shape or v.dtype.str != "<f8" or not v.flags.c_contiguous
++            or not np.isfinite(v).all()):
++        raise ValueError("Invalid displacement shape, dtype, layout or values")
++
++
++def check_checkpoint(data, v, current, parameters, level):
++    residual, steps = data["residual"].item(), data["steps"].item()
++    if not (type(residual) is float and 0 <= residual <= 1e-8
++            and type(steps) is int and 0 <= steps <= 20000):
++        raise ValueError("Invalid solver metadata")
++    saved, digest = data["model"].item(), data["digest"].item()
++    if "version" in data:
++        if (data["version"].item() != 2 or saved != current
++                or data["parameters"].item() != parameters or data["level"].item() != level
++                or digest != field_digest(v, current, parameters, level, residual, steps)):
++            raise ValueError("Invalid or stale state")
++    else:
++        # Only the exact eleven audited fields are eligible for legacy reuse.
++        records = json.loads(Path(__file__).with_name("checkpoint_compatibility.json").read_text())
++        if (records.get(current) != [saved, digest, level, residual, steps]
++                or digest != sha256(v).hexdigest()):
++            raise ValueError("Unverified legacy state")
++
++
++def invalidate_pair(root, level):
++    pair = f"D{level-1}_D{level}"
++    names = ["study.json", "report.json", pair + ".json", pair + ".npz",
++             pair + ".csv", pair + "_shear_average.csv"]
++    names.extend(f"{pair}_{field}.png" for field in ("tension", "compression", "shear"))
++    if level == 2:
++        names.append("before_after.csv")
++    for name in names:
++        (root / name).unlink(missing_ok=True)
++
++
++def invalidate_checkpoint(root, level):
++    """Invalidate before publishing a checkpoint. Abort replacement on cleanup error."""
++    for pair in (2, 3):
++        if level in (pair - 1, pair):
++            invalidate_pair(root, pair)
++    # Both shear diagnostics use D1 physical volumes.
++    if level == 1:
++        for suffix in (".json", "_shear_average.csv"):
++            (root / ("D2_D3" + suffix)).unlink(missing_ok=True)
++    for field in ("von_mises", "compression", "tension", "shear"):
++        (root / f"D{level}_{field}_psi.png").unlink(missing_ok=True)
++
++
++def _line(t, width):
++    """Cardinal Hermite basis from Lagrange products, independent of basis.py."""
++    nodes = np.arange(4) / 3
++    u = t[:, None] - nodes
++    L = np.ones_like(u)
++    dL = np.zeros_like(u)
++    slope = np.zeros(4)
++    for i in range(4):
++        for j in range(4):
++            if i == j:
++                continue
++            w = 1 / (nodes[i] - nodes[j])
++            slope[i] += w
++            dL[:, i] = w * (L[:, i] + u[:, j] * dL[:, i])
++            L[:, i] *= u[:, j] * w
++    v = np.stack(((1 - 2*slope*u)*L**2, width*u*L**2), -1)
++    g = np.stack(((-2*slope*L**2 + 2*(1-2*slope*u)*L*dL)/width,
++                  L**2 + 2*u*L*dL), -1)
++    return v.reshape(len(t), 8), g.reshape(len(t), 8)
++
++
++def reference(points, op, width, offset, size, D, full):
++    """Check every stress column, even when the solved field is constant."""
++    grid = np.indices((11,)*3).reshape(3, -1).T * 0.1
++    nodes = np.indices((4,)*3).reshape(3, -1).T
++    extra = nodes[((nodes == 1) | (nodes == 2)).any(axis=1)] / 3
++    canonical = np.vstack((grid, extra))
++    if not np.array_equal(points, canonical):
++        raise ValueError("Unexpected sample positions or ordering")
++    t = (offset + canonical * size) / width
++    factors = [_line(x, w) for x, w in zip(t.T, width)]
++    n = 6 if full else 2
++    if op.shape != (1536, 1387*n) or not np.isfinite(op).all():
++        raise ValueError("Invalid stress operator")
++    actual = op.reshape(512, 3, 1387, n)
++    expected = np.zeros((512, 3, 1387, n))
++    for axis in range(3):
++        a, b, c = [f[int(i == axis)] for i, f in enumerate(factors)]
++        grad = (a[:, :, None, None] * b[:, None, :, None] *
++                c[:, None, None, :]).reshape(1387, 512).T
++        if full:
++            for normal in range(3):
++                expected[:, axis, :, normal] = grad * D[normal, axis]
++            # Engineering shear sums the two transverse derivatives.
++            for col, (i, j) in enumerate(((0, 1), (1, 2), (0, 2)), 3):
++                if axis in (i, j):
++                    expected[:, i+j-axis, :, col] = grad * D[col, col]
++        else:
++            expected[:, axis, :, 0] = grad * D[2, axis]
++            if axis:
++                expected[:, 3-axis, :, 1] = grad * D[4, 4]
++    for j in range(n):
++        if not np.allclose(actual[..., j], expected[..., j], atol=1e-5, rtol=1e-9):
++            raise ValueError(f"Incorrect stress sample or component {j} in operator")
++    return expected.reshape(1536, -1)
++
++
++def reference_stress(mesh, field, ids, ref):
++    """Gather independently from the original VTK corner of each cell."""
++    origins = mesh.xyz[mesh.cells[ids, 0]]
++    starts = [6*np.searchsorted(axis, x) for axis, x in zip(mesh.axes, origins.T)]
++    i, j, k = (s[:, None] + np.arange(8) for s in starts)
++    local = field[i[:, :, None, None], j[:, None, :, None], k[:, None, None, :]]
++    return (local.reshape(len(ids), 1536) @ ref).reshape(len(ids), 1387, -1)
++
++
++def verify_values(mesh, field, ids, ref, values):
++    if values.shape != (len(ids), 1387, 3) or not np.isfinite(values).all():
++        raise ValueError("Missing or invalid point or component")
++    if ref.ndim == 3:
++        stress = ref[..., [2, 4]]
++    else:
++        stress = reference_stress(mesh, field, ids, ref)
++    zz, yz = stress.transpose(2, 0, 1)
++    for j, expected in enumerate((np.maximum(zz, 0), np.maximum(-zz, 0), np.abs(yz))):
++        # Cross-check only. Original unrounded readings decide eligibility and failure.
++        if not np.allclose(values[..., j], expected, atol=1e-7, rtol=1e-9):
+             raise ValueError("Stress mismatch at a beam point or component")
++
++
++def file_hash(path):
++    with path.open("rb") as stream:
++        h = sha256()
++        for block in iter(lambda: stream.read(1024 * 1024), b""):
++            h.update(block)
++        return h.hexdigest()
++
++
++def validate_pair(root, level, report, mesh, stamp, points, references=None):
++    """Reconcile both saved evidence files before granting a pair decision."""
++    def check(ok):
++        if not ok:
++            raise ValueError(f"Inconsistent or incomplete D{level-1}/D{level} evidence")
++
++    prefix = root / f"D{level-1}_D{level}"
++    check(report["pair"] == prefix.name and report["stamp"] == stamp)
++    for ext in (".csv", ".npz"):
++        path = prefix.with_suffix(ext)
++        check(path.is_file() and report["sha256"][ext] == file_hash(path))
++    ids = np.flatnonzero(mesh.beam)
++    n = len(ids)
++    total = n * 1387
++    check(n > 0 and report["beam_cells"] == n and report["samples_per_component"] == total
++          and report["beam_nodes"] == len(np.unique(mesh.cells[ids]))
++          and report["limit_pct"] == 2 and report["floor_psi"] == 3)
++    with np.load(prefix.with_suffix(".npz")) as data:
++        check(data["stamp"].item() == stamp and np.array_equal(data["ids"], ids))
++        snapshot = json.loads(data["summary"].item())
++        check(all(report[k] == value for k, value in snapshot.items()))
++        counts, worst, where = data["counts"], data["worst"], data["where"]
++        bits = data["failed_bits"]
++        check(counts.shape == (2, n, 3) and counts.dtype.kind in "iu"
++              and bits.shape == (n, 3, 174) and bits.dtype == np.uint8
++              and worst.shape == where.shape == (n, 3) and where.dtype.kind in "iu"
++              and (where >= 0).all() and (where < 1387).all() and (worst >= 0).all()
++              and (counts >= 0).all() and (counts[1] <= counts[0]).all()
++              and (counts[0] <= 1387).all() and not (bits[..., -1] & 31).any()
++              and np.array_equal(worst > 2, counts[1] > 0))
++        for start in range(0, n, 4096):
++            batch = slice(start, start+4096)
++            check(np.array_equal(np.bitwise_count(bits[batch]).sum(2), counts[1, batch]))
++        bad = (worst > 2).any(axis=1)
++        check(report["failed_cells"] == int(bad.sum()) and report["passed"] is (not bad.any()))
++        for j, name in enumerate(("tension", "compression", "shear")):
++            item = report[name]
++            eligible, failed = map(int, counts[:, :, j].sum(axis=1))
++            i = worst[:, j].argmax()
++            value = worst[i, j]
++            xyz = mesh.lo[ids[i]] + mesh.h[ids[i]] * points[where[i, j]]
++            check(item["eligible"] == eligible and item["below_floor"] == total - eligible
++                  and item["failed"] == failed and item["passed"] is (failed == 0)
++                  and item["failed_cells"] == int((worst[:, j] > 2).sum())
++                  and item["max_pct"] == (float(value) if np.isfinite(value) else "infinite")
++                  and item["element"] == ids[i] and np.array_equal(item["xyz"], xyz))
++
++    with prefix.with_suffix(".csv").open() as stream:
++        check(stream.readline().strip() == "element_id,tension_pct,compression_pct,shear_pct")
++        for i in np.flatnonzero(bad):
++            check(stream.readline().strip() == "%d,%.12g,%.12g,%.12g" % (ids[i], *worst[i]))
++        check(not stream.read())
++    if references is not None:
++        rows = report["sampled_psi"]
++        check(report["references_psi"] == references and len(rows) == 2)
++        for row in rows:
++            check(set(row) == set(references) | {"tension_transverse_unrated"}
++                  and all(np.isfinite(x) and x >= 0 for x in row.values()))
++        within = all(row[k] <= limit for row in rows for k, limit in references.items())
++        check(report["within_references"] is within)
++    return not bad.any()
+diff --git a/test_release.py b/test_release.py
+--- a/test_release.py
++++ b/test_release.py
+@@ -1,43 +1,81 @@
+-from pathlib import Path
+-import subprocess
+-import sys
+-
+-import numpy as np
+-import pytest
+-import study_checks as checks
+-from compare import POINTS, operator, D
++from pathlib import Path
++import subprocess
++import sys
++
++import numpy as np
++import pytest
++import study_checks as checks
++from compare import POINTS, operator, D
++
++
++@pytest.mark.parametrize("variant", ["continuous", "spring_z0", "tapered", "redwood_1500"])
++def test_variant(variant):
++    result = subprocess.run(
++        [sys.executable, "-m", "pytest", "-q", "-s", "test_hex64.py"],
++        cwd=Path(__file__).parent / variant, capture_output=True, text=True,
++    )
++    assert result.returncode == 0, result.stdout + result.stderr
++
++
++@pytest.mark.parametrize("level", [1, 2, 3])
++def test_checkpoint_dependencies(tmp_path, level):
++    keep = {"D1.npz", "D2.npz", "D3.npz", "notes.csv"}
++    remove = {"study.json", "report.json"}
++    for i in (1, 2, 3):
++        (remove if level == i else keep).add(f"D{i}_tension_psi.png")
++    for i in (2, 3):
++        for suffix in (".npz", ".csv", "_shear.png", ".json", "_shear_average.csv"):
++            affected = level in (i-1, i) or (level == 1 and suffix in (".json", "_shear_average.csv"))
++            (remove if affected else keep).add(f"D{i-1}_D{i}" + suffix)
++    for name in keep | remove:
++        (tmp_path / name).touch()
++    checks.invalidate_checkpoint(tmp_path, level)
++    assert {p.name for p in tmp_path.iterdir()} == keep
++
++
++def test_wrong_component_and_duplicate_sample():
++    h = np.array([0.5, 0.125, 0.25])
++    op = operator(POINTS, h)
++    checks.reference(POINTS, op, h, np.zeros(3), h, D, False)
++    op[:, 1] = op[:, 3]
++    with pytest.raises(ValueError, match="operator"):
++        checks.reference(POINTS, op, h, np.zeros(3), h, D, False)
++
+ 
+ 
+-@pytest.mark.parametrize("variant", ["continuous", "spring_z0", "tapered", "redwood_1500"])
+-def test_variant(variant):
+-    result = subprocess.run(
+-        [sys.executable, "-m", "pytest", "-q", "-s", "test_hex64.py"],
+-        cwd=Path(__file__).parent / variant, capture_output=True, text=True,
+-    )
+-    assert result.returncode == 0, result.stdout + result.stderr
++def test_checkpoint_format_and_model_drift(tmp_path, monkeypatch):
++    import shutil
++    import solve
++    from test_hex64 import test_first_run_checkpoint as setup
+ 
++    setup(tmp_path, monkeypatch)
++    path = solve.RESULTS / "D1.npz"
++    original = path.read_bytes()
++    with np.load(path) as data:
++        state = dict(data)
++    assert state["version"] == 2
++    for key, invalid in (("v", state["v"].view(np.int64)),
++                         ("v", state["v"].astype(">f8")),
++                         ("v", np.asfortranarray(state["v"])),
++                         ("parameters", "{}"), ("level", 2), ("steps", 99)):
++        np.savez(path, **{**state, key: invalid})
++        with pytest.raises(ValueError):
++            solve.load(1)
++    path.write_bytes(original)
++    for name in ("basis", "mesh", "hex64", "fast", "solve"):
++        shutil.copyfile(solve.HERE / (name + ".py"), tmp_path / (name + ".py"))
++    monkeypatch.setattr(solve, "HERE", tmp_path)
++    m, _ = solve.load(1)
++    cg = solve.cg
+ 
+-@pytest.mark.parametrize("level", [1, 2, 3])
+-def test_checkpoint_dependencies(tmp_path, level):
+-    keep = {"D1.npz", "D2.npz", "D3.npz", "notes.csv"}
+-    remove = {"study.json", "report.json"}
+-    for i in (1, 2, 3):
+-        (remove if level == i else keep).add(f"D{i}_tension_psi.png")
+-    for i in (2, 3):
+-        for suffix in (".npz", ".csv", "_shear.png", ".json", "_shear_average.csv"):
+-            affected = level in (i-1, i) or (level == 1 and suffix in (".json", "_shear_average.csv"))
+-            (remove if affected else keep).add(f"D{i-1}_D{i}" + suffix)
+-    for name in keep | remove:
+-        (tmp_path / name).touch()
+-    checks.invalidate_checkpoint(tmp_path, level)
+-    assert {p.name for p in tmp_path.iterdir()} == keep
++    def change_load(*args, **kwargs):
++        source = tmp_path / "hex64.py"
++        source.write_text(source.read_text().replace("LOAD = 7000.0", "LOAD = 1500.0"))
++        return cg(*args, **kwargs)
+ 
+-
+-def test_wrong_component_and_duplicate_sample():
+-    h = np.array([0.5, 0.125, 0.25])
+-    op = operator(POINTS, h)
+-    checks.reference(POINTS, op, h, np.zeros(3), h, D, False)
+-    op[:, 1] = op[:, 3]
+-    with pytest.raises(ValueError, match="operator"):
+-        checks.reference(POINTS, op, h, np.zeros(3), h, D, False)
+-    assert not checks.compatible("wrong model", "unknown")
++    monkeypatch.setattr(solve, "cg", change_load)
++    with pytest.raises(ValueError, match="changed"):
++        solve.save(m, 1, 10)
++    assert path.read_bytes() == original
++    with pytest.raises(ValueError, match="changed"):
++        solve.load(1)
+diff --git a/continuous/compare.py b/continuous/compare.py
+--- a/continuous/compare.py
++++ b/continuous/compare.py
+@@ -171,15 +171,6 @@
+         "Inconsistent point failure counts",
+     )
+     prefix = RESULTS / f"D{level - 1}_D{level}"
+-    np.savez_compressed(
+-        prefix.with_suffix(".npz"),
+-        stamp=stamp,
+-        ids=ids,
+-        worst=worst,
+-        where=where,
+-        failed_bits=masks,
+-        counts=counts,
+-    )
+     bad = np.any(worst > LIMIT, axis=1)
+     np.savetxt(
+         prefix.with_suffix(".csv"),
+@@ -225,6 +216,19 @@
+             element=int(ids[i]),
+             xyz=coordinate.tolist(),
+         )
++    np.savez_compressed(
++        prefix.with_suffix(".npz"),
++        summary=json.dumps(report, allow_nan=False),
++        stamp=stamp,
++        ids=ids,
++        worst=worst,
++        where=where,
++        failed_bits=masks,
++        counts=counts,
++    )
++    report["sha256"] = {ext: checks.file_hash(prefix.with_suffix(ext))
++                        for ext in (".npz", ".csv")}
++    checks.validate_pair(RESULTS, level, report, b, pair_stamp(level), POINTS, None)
+     print(json.dumps(report, indent=2), flush=True)
+     return report
+ 
+@@ -242,7 +246,10 @@
+     with threadpool_limits(2):
+         reports = [compare(i) for i in ([args.pair] if args.pair else (2, 3))]
+     if not args.pair:
+-        status = "PASS" if all(r["passed"] for r in reports) else "FAIL"
++        from mesh import read
++        decisions = [checks.validate_pair(RESULTS, i, r, read(i), pair_stamp(i), POINTS, None)
++                     for i, r in enumerate(reports, 2)]
++        status = "PASS" if all(decisions) else "FAIL"
+         (RESULTS / "report.json").write_text(
+             json.dumps(dict(status=status, pairs=reports), indent=2)
+         )
+diff --git a/continuous/solve.py b/continuous/solve.py
+--- a/continuous/solve.py
++++ b/continuous/solve.py
+@@ -6,6 +6,7 @@
+ from scipy.sparse.linalg import cg, LinearOperator
+ from threadpoolctl import threadpool_limits
+ from mesh import read, RESULTS, HERE, require
++import hex64
+ from hex64 import System, support
+ 
+ 
+@@ -16,13 +17,22 @@
+ _spec.loader.exec_module(checks)
+ 
+ 
++_SOURCE = checks.source_id(HERE)
++_PARAMETERS = checks.physics(hex64, trace=True)
++
++
+ def fingerprint(m):
+-    d = sha256()
+-    for name in ("basis", "mesh", "hex64", "fast", "solve"):
+-        d.update((HERE / (name + ".py")).read_bytes())
++    require(checks.source_id(HERE) == _SOURCE and
++            checks.physics(hex64, trace=True) == _PARAMETERS,
++            "Solver source or parameters changed. Restart Python.")
++    d = sha256((_SOURCE + _PARAMETERS).encode())
+     for a in (m.xyz, m.cells, m.free):
+         d.update(a.tobytes())
+     return d.hexdigest()
++
++
++def field_shape(m):
++    return tuple(2 * len(support(a)) for a in m.axes) + (3,)
+ 
+ 
+ def plan(m):
+@@ -42,7 +52,9 @@
+ 
+ def save(m, i, interval):
+     # Check nested output creation and write access before spending time on PCG.
+-    from tempfile import TemporaryFile
++    from tempfile import TemporaryFile, NamedTemporaryFile
++    from pathlib import Path
++    model = fingerprint(m)
+     RESULTS.mkdir(parents=True, exist_ok=True)
+     with TemporaryFile(dir=RESULTS) as probe:
+         probe.write(b"ok")
+@@ -87,17 +99,19 @@
+ 
+     print(f"Converged after {steps} iterations. Restoring full field...", flush=True)
+     v = reconstruct(system.expand(u))
+-    tmp = RESULTS / f"D{i}.tmp.npz"
+-    np.savez(
+-        tmp,
+-        v=v,
+-        model=fingerprint(m),
+-        digest=sha256(v).hexdigest(),
+-        residual=residual,
+-        steps=steps,
+-    )
+-    checks.invalidate_checkpoint(RESULTS, i)
+-    tmp.replace(RESULTS / f"D{i}.npz")
++    checks.check_field(v, field_shape(m))
++    require(model == fingerprint(m), "Model changed during solve")
++    digest = checks.field_digest(v, model, _PARAMETERS, i, float(residual), steps)
++    with NamedTemporaryFile(dir=RESULTS, suffix=".tmp.npz", delete=False) as handle:
++        tmp = Path(handle.name)
++    try:
++        np.savez(tmp, v=v, model=model, parameters=_PARAMETERS, version=2,
++                 level=i, digest=digest, residual=residual, steps=steps)
++        require(model == fingerprint(m), "Model changed during checkpoint write")
++        checks.invalidate_checkpoint(RESULTS, i)
++        tmp.replace(RESULTS / f"D{i}.npz")
++    finally:
++        tmp.unlink(missing_ok=True)
+     print("Saved", RESULTS / f"D{i}.npz", flush=True)
+     print("Quarter-system true relative residual", residual, flush=True)
+ 
+@@ -106,14 +120,8 @@
+     m = read(i)
+     with np.load(RESULTS / f"D{i}.npz") as data:
+         v = data["v"]
+-        require(
+-            checks.compatible(data["model"], fingerprint(m))
+-            and data["digest"] == sha256(v).hexdigest()
+-            and 0 <= data["residual"] <= 1e-8
+-            and v.shape == tuple(2 * len(support(a)) for a in m.axes) + (3,)
+-            and np.isfinite(v).all(),
+-            "Invalid or stale state",
+-        )
++        checks.check_field(v, field_shape(m))
++        checks.check_checkpoint(data, v, fingerprint(m), _PARAMETERS, i)
+     return m, v
+ 
+ 
+diff --git a/spring_z0/compare.py b/spring_z0/compare.py
+--- a/spring_z0/compare.py
++++ b/spring_z0/compare.py
+@@ -171,15 +171,6 @@
+         "Inconsistent point failure counts",
+     )
+     prefix = RESULTS / f"D{level - 1}_D{level}"
+-    np.savez_compressed(
+-        prefix.with_suffix(".npz"),
+-        stamp=stamp,
+-        ids=ids,
+-        worst=worst,
+-        where=where,
+-        failed_bits=masks,
+-        counts=counts,
+-    )
+     bad = np.any(worst > LIMIT, axis=1)
+     np.savetxt(
+         prefix.with_suffix(".csv"),
+@@ -225,6 +216,19 @@
+             element=int(ids[i]),
+             xyz=coordinate.tolist(),
+         )
++    np.savez_compressed(
++        prefix.with_suffix(".npz"),
++        summary=json.dumps(report, allow_nan=False),
++        stamp=stamp,
++        ids=ids,
++        worst=worst,
++        where=where,
++        failed_bits=masks,
++        counts=counts,
++    )
++    report["sha256"] = {ext: checks.file_hash(prefix.with_suffix(ext))
++                        for ext in (".npz", ".csv")}
++    checks.validate_pair(RESULTS, level, report, b, pair_stamp(level), POINTS, None)
+     print(json.dumps(report, indent=2), flush=True)
+     return report
+ 
+@@ -242,7 +246,10 @@
+     with threadpool_limits(2):
+         reports = [compare(i) for i in ([args.pair] if args.pair else (2, 3))]
+     if not args.pair:
+-        status = "PASS" if all(r["passed"] for r in reports) else "FAIL"
++        from mesh import read
++        decisions = [checks.validate_pair(RESULTS, i, r, read(i), pair_stamp(i), POINTS, None)
++                     for i, r in enumerate(reports, 2)]
++        status = "PASS" if all(decisions) else "FAIL"
+         (RESULTS / "report.json").write_text(
+             json.dumps(dict(status=status, pairs=reports), indent=2)
+         )
+diff --git a/spring_z0/solve.py b/spring_z0/solve.py
+--- a/spring_z0/solve.py
++++ b/spring_z0/solve.py
+@@ -6,6 +6,7 @@
+ from scipy.sparse.linalg import cg, LinearOperator
+ from threadpoolctl import threadpool_limits
+ from mesh import read, RESULTS, HERE, require
++import hex64
+ from hex64 import System, support
+ 
+ 
+@@ -16,13 +17,22 @@
+ _spec.loader.exec_module(checks)
+ 
+ 
++_SOURCE = checks.source_id(HERE)
++_PARAMETERS = checks.physics(hex64, trace=False)
++
++
+ def fingerprint(m):
+-    d = sha256()
+-    for name in ("basis", "mesh", "hex64", "fast", "solve"):
+-        d.update((HERE / (name + ".py")).read_bytes())
++    require(checks.source_id(HERE) == _SOURCE and
++            checks.physics(hex64, trace=False) == _PARAMETERS,
++            "Solver source or parameters changed. Restart Python.")
++    d = sha256((_SOURCE + _PARAMETERS).encode())
+     for a in (m.xyz, m.cells, m.free):
+         d.update(a.tobytes())
+     return d.hexdigest()
++
++
++def field_shape(m):
++    return tuple(2 * len(support(a)) for a in m.axes) + (3,)
+ 
+ 
+ def plan(m):
+@@ -42,7 +52,9 @@
+ 
+ def save(m, i, interval):
+     # Check nested output creation and write access before spending time on PCG.
+-    from tempfile import TemporaryFile
++    from tempfile import TemporaryFile, NamedTemporaryFile
++    from pathlib import Path
++    model = fingerprint(m)
+     RESULTS.mkdir(parents=True, exist_ok=True)
+     with TemporaryFile(dir=RESULTS) as probe:
+         probe.write(b"ok")
+@@ -87,17 +99,19 @@
+ 
+     print(f"Converged after {steps} iterations. Restoring full field...", flush=True)
+     v = reconstruct(system.expand(u))
+-    tmp = RESULTS / f"D{i}.tmp.npz"
+-    np.savez(
+-        tmp,
+-        v=v,
+-        model=fingerprint(m),
+-        digest=sha256(v).hexdigest(),
+-        residual=residual,
+-        steps=steps,
+-    )
+-    checks.invalidate_checkpoint(RESULTS, i)
+-    tmp.replace(RESULTS / f"D{i}.npz")
++    checks.check_field(v, field_shape(m))
++    require(model == fingerprint(m), "Model changed during solve")
++    digest = checks.field_digest(v, model, _PARAMETERS, i, float(residual), steps)
++    with NamedTemporaryFile(dir=RESULTS, suffix=".tmp.npz", delete=False) as handle:
++        tmp = Path(handle.name)
++    try:
++        np.savez(tmp, v=v, model=model, parameters=_PARAMETERS, version=2,
++                 level=i, digest=digest, residual=residual, steps=steps)
++        require(model == fingerprint(m), "Model changed during checkpoint write")
++        checks.invalidate_checkpoint(RESULTS, i)
++        tmp.replace(RESULTS / f"D{i}.npz")
++    finally:
++        tmp.unlink(missing_ok=True)
+     print("Saved", RESULTS / f"D{i}.npz", flush=True)
+     print("Quarter-system true relative residual", residual, flush=True)
+ 
+@@ -106,14 +120,8 @@
+     m = read(i)
+     with np.load(RESULTS / f"D{i}.npz") as data:
+         v = data["v"]
+-        require(
+-            checks.compatible(data["model"], fingerprint(m))
+-            and data["digest"] == sha256(v).hexdigest()
+-            and 0 <= data["residual"] <= 1e-8
+-            and v.shape == tuple(2 * len(support(a)) for a in m.axes) + (3,)
+-            and np.isfinite(v).all(),
+-            "Invalid or stale state",
+-        )
++        checks.check_field(v, field_shape(m))
++        checks.check_checkpoint(data, v, fingerprint(m), _PARAMETERS, i)
+     return m, v
+ 
+ 
+diff --git a/tapered/compare.py b/tapered/compare.py
+--- a/tapered/compare.py
++++ b/tapered/compare.py
+@@ -172,15 +172,6 @@
+         "Inconsistent point failure counts",
+     )
+     prefix = RESULTS / f"D{level - 1}_D{level}"
+-    np.savez_compressed(
+-        prefix.with_suffix(".npz"),
+-        stamp=stamp,
+-        ids=ids,
+-        worst=worst,
+-        where=where,
+-        failed_bits=masks,
+-        counts=counts,
+-    )
+     bad = np.any(worst > LIMIT, axis=1)
+     np.savetxt(
+         prefix.with_suffix(".csv"),
+@@ -226,6 +217,19 @@
+             element=int(ids[i]),
+             xyz=coordinate.tolist(),
+         )
++    np.savez_compressed(
++        prefix.with_suffix(".npz"),
++        summary=json.dumps(report, allow_nan=False),
++        stamp=stamp,
++        ids=ids,
++        worst=worst,
++        where=where,
++        failed_bits=masks,
++        counts=counts,
++    )
++    report["sha256"] = {ext: checks.file_hash(prefix.with_suffix(ext))
++                        for ext in (".npz", ".csv")}
++    checks.validate_pair(RESULTS, level, report, b, pair_stamp(level), POINTS, None)
+     print(json.dumps(report, indent=2), flush=True)
+     return report
+ 
+@@ -243,7 +247,10 @@
+     with threadpool_limits(2):
+         reports = [compare(i) for i in ([args.pair] if args.pair else (2, 3))]
+     if not args.pair:
+-        status = "PASS" if all(r["passed"] for r in reports) else "FAIL"
++        from mesh import read
++        decisions = [checks.validate_pair(RESULTS, i, r, read(i), pair_stamp(i), POINTS, None)
++                     for i, r in enumerate(reports, 2)]
++        status = "PASS" if all(decisions) else "FAIL"
+         (RESULTS / "report.json").write_text(
+             json.dumps(dict(status=status, pairs=reports), indent=2)
+         )
+diff --git a/tapered/solve.py b/tapered/solve.py
+--- a/tapered/solve.py
++++ b/tapered/solve.py
+@@ -7,6 +7,7 @@
+ from scipy.sparse.linalg import cg, LinearOperator
+ from threadpoolctl import threadpool_limits
+ from mesh import read, RESULTS, HERE, require
++import hex64
+ from hex64 import System, support
+ 
+ 
+@@ -17,13 +18,22 @@
+ _spec.loader.exec_module(checks)
+ 
+ 
++_SOURCE = checks.source_id(HERE)
++_PARAMETERS = checks.physics(hex64, trace=False)
++
++
+ def fingerprint(m):
+-    d = sha256()
+-    for name in ("basis", "mesh", "hex64", "fast", "solve"):
+-        d.update((HERE / (name + ".py")).read_bytes())
++    require(checks.source_id(HERE) == _SOURCE and
++            checks.physics(hex64, trace=False) == _PARAMETERS,
++            "Solver source or parameters changed. Restart Python.")
++    d = sha256((_SOURCE + _PARAMETERS).encode())
+     for a in (m.xyz, m.cells, m.free):
+         d.update(a.tobytes())
+     return d.hexdigest()
++
++
++def field_shape(m):
++    return tuple(2 * len(support(a)) for a in m.axes) + (3,)
+ 
+ 
+ def plan(m):
+@@ -39,7 +49,9 @@
+ 
+ def save(m, i, interval):
+     # Check nested output creation and write access before spending time on PCG.
+-    from tempfile import TemporaryFile
++    from tempfile import TemporaryFile, NamedTemporaryFile
++    from pathlib import Path
++    model = fingerprint(m)
+ 
+     RESULTS.mkdir(parents=True, exist_ok=True)
+     with TemporaryFile(dir=RESULTS) as probe:
+@@ -85,17 +97,19 @@
+ 
+     print(f"Converged after {steps} iterations. Restoring full field...", flush=True)
+     v = reconstruct(system.expand(u))
+-    tmp = RESULTS / f"D{i}.tmp.npz"
+-    np.savez(
+-        tmp,
+-        v=v,
+-        model=fingerprint(m),
+-        digest=sha256(v).hexdigest(),
+-        residual=residual,
+-        steps=steps,
+-    )
+-    checks.invalidate_checkpoint(RESULTS, i)
+-    tmp.replace(RESULTS / f"D{i}.npz")
++    checks.check_field(v, field_shape(m))
++    require(model == fingerprint(m), "Model changed during solve")
++    digest = checks.field_digest(v, model, _PARAMETERS, i, float(residual), steps)
++    with NamedTemporaryFile(dir=RESULTS, suffix=".tmp.npz", delete=False) as handle:
++        tmp = Path(handle.name)
++    try:
++        np.savez(tmp, v=v, model=model, parameters=_PARAMETERS, version=2,
++                 level=i, digest=digest, residual=residual, steps=steps)
++        require(model == fingerprint(m), "Model changed during checkpoint write")
++        checks.invalidate_checkpoint(RESULTS, i)
++        tmp.replace(RESULTS / f"D{i}.npz")
++    finally:
++        tmp.unlink(missing_ok=True)
+     print("Saved", RESULTS / f"D{i}.npz", flush=True)
+     print("Quarter-system true relative residual", residual, flush=True)
+ 
+@@ -104,14 +118,8 @@
+     m = read(i)
+     with np.load(RESULTS / f"D{i}.npz") as data:
+         v = data["v"]
+-        require(
+-            checks.compatible(data["model"], fingerprint(m))
+-            and data["digest"] == sha256(v).hexdigest()
+-            and 0 <= data["residual"] <= 1e-8
+-            and v.shape == tuple(2 * len(support(a)) for a in m.axes) + (3,)
+-            and np.isfinite(v).all(),
+-            "Invalid or stale state",
+-        )
++        checks.check_field(v, field_shape(m))
++        checks.check_checkpoint(data, v, fingerprint(m), _PARAMETERS, i)
+     return m, v
+ 
+ 
+diff --git a/redwood_1500/compare.py b/redwood_1500/compare.py
+--- a/redwood_1500/compare.py
++++ b/redwood_1500/compare.py
+@@ -124,9 +124,12 @@
+ )
+ 
+ 
+-def evaluate(mesh, field, ids, op, peaks):
++def evaluate(mesh, field, ids, op, peaks, reference):
+     stress = (local(mesh, field, ids) @ op).reshape(len(ids), len(POINTS), 6)
+     require(np.isfinite(stress).all(), "Invalid material stress")
++    require(reference.shape == stress.shape and
++            np.allclose(stress, reference, atol=1e-7, rtol=1e-9),
++            "Stress mismatch in material components")
+     xx, yy, zz, xy, yz, xz = np.moveaxis(stress, -1, 0)
+     # Resolve transverse principal compression, including in-plane shear.
+     radius = np.hypot((xx - yy) / 2, xy)
+@@ -181,13 +184,15 @@
+                     flush=True,
+                 )
+             ix = selected[start : start + 256]
+-            old = evaluate(a, u, p[ix], left, peaks[0])
+-            new = evaluate(b, v, ids[ix], right, peaks[1])
++            old_ref = checks.reference_stress(a, u, p[ix], left_ref)
++            new_ref = checks.reference_stress(b, v, ids[ix], right_ref)
++            old = evaluate(a, u, p[ix], left, peaks[0], old_ref)
++            new = evaluate(b, v, ids[ix], right, peaks[1], new_ref)
+             require(
+                 old.shape == (len(ix), len(POINTS), 3), "Missing point or component"
+             )
+-            checks.verify_values(a, u, p[ix], left_ref, old)
+-            checks.verify_values(b, v, ids[ix], right_ref, new)
++            checks.verify_values(a, u, p[ix], old_ref, old)
++            checks.verify_values(b, v, ids[ix], new_ref, new)
+             eligible, pct = screen(old, new)
+             failed = pct > LIMIT
+             counts[0, ix] = eligible.sum(axis=1)
+@@ -209,15 +214,6 @@
+         "Inconsistent point failure counts",
+     )
+     prefix = RESULTS / f"D{level - 1}_D{level}"
+-    np.savez_compressed(
+-        prefix.with_suffix(".npz"),
+-        stamp=stamp,
+-        ids=ids,
+-        worst=worst,
+-        where=where,
+-        failed_bits=masks,
+-        counts=counts,
+-    )
+     bad = np.any(worst > LIMIT, axis=1)
+     np.savetxt(
+         prefix.with_suffix(".csv"),
+@@ -268,8 +264,27 @@
+             element=int(ids[i]),
+             xyz=coordinate.tolist(),
+         )
++    np.savez_compressed(
++        prefix.with_suffix(".npz"),
++        summary=json.dumps(report, allow_nan=False),
++        stamp=stamp,
++        ids=ids,
++        worst=worst,
++        where=where,
++        failed_bits=masks,
++        counts=counts,
++    )
++    report["sha256"] = {ext: checks.file_hash(prefix.with_suffix(ext))
++                        for ext in (".npz", ".csv")}
++    checks.validate_pair(RESULTS, level, report, b, pair_stamp(level), POINTS, REFERENCES)
+     print(json.dumps(report, indent=2), flush=True)
+     return report
++
++
++def study_status(reports):
++    """Combine validated pointwise decisions with both material screens."""
++    require([r["pair"] for r in reports] == ["D1_D2", "D2_D3"], "Missing density pair")
++    return "PASS" if all(r["passed"] and r["within_references"] for r in reports) else "FAIL"
+ 
+ 
+ if __name__ == "__main__":
+@@ -285,7 +300,10 @@
+     with threadpool_limits(2):
+         reports = [compare(i) for i in ([args.pair] if args.pair else (2, 3))]
+     if not args.pair:
+-        status = "PASS" if all(r["passed"] for r in reports) else "FAIL"
++        from mesh import read
++        for i, r in enumerate(reports, 2):
++            checks.validate_pair(RESULTS, i, r, read(i), pair_stamp(i), POINTS, REFERENCES)
++        status = study_status(reports)
+         (RESULTS / "report.json").write_text(
+             json.dumps(dict(status=status, pairs=reports), indent=2)
+         )
+diff --git a/redwood_1500/README.md b/redwood_1500/README.md
+--- a/redwood_1500/README.md
++++ b/redwood_1500/README.md
+@@ -4,13 +4,15 @@
+ 
+     .\run_study.ps1 -Through 3 -Threads 20 -Every 10
+ 
+-The launcher uses the same refined VTK meshes, FEM_MICROMESH_ROOT, one-inch bilateral Y taper, gravity (0.0174 lbf/in^3) and parabolic tip traction profile as ../tapered. Only the end force changes from 7,000 to 1,500 lbf. The previous D2 sampled peak of 2,519.81 psi scales to about 540 psi as a planning estimate. Gravity stays fixed so solve afresh. No old checkpoint is reused. Restart the command to validate and reuse completed densities. No resume within an iteration. D3 is large (about 34 GiB estimated working budget, actual peak may differ).
++The launcher uses the same refined VTK meshes, FEM_MICROMESH_ROOT, one-inch bilateral Y taper, gravity (0.0174 lbf/in^3) and parabolic tip traction profile as ../tapered. Only the end force changes from 7,000 to 1,500 lbf. The previous D2 sampled peak of 2,519.81 psi scales to about 540 psi as a planning estimate. Gravity stays fixed. Only verified 1,500 lbf fields for this support model can be reused. Restart the command to validate and reuse completed densities. No resume within an iteration. D3 is large (about 34 GiB estimated working budget, actual peak may differ).
+ 
+ ## Reading results
+ 
+ See results/yz_refined/D1_D2.json and D2_D3.json. The launcher stops before D3 if the first pair misses either screen. study.json combines both pairs. Both passed and qoi_pass require zero eligible pointwise failures in all three components, including the clamp. within_references checks sampled stresses independently. Both must pass for both pairs. Run python view_psi.py --level 2 for support-peak images. The numerical screen samples more locations than these images.
+ 
+ Every fine beam cell contributes 1,387 one-sided samples including all Hermite supports. Retain both values if either magnitude reaches 3 psi. At most 2% relative change from the coarser value is accepted. One failure anywhere fails the pair. The D1-volume absolute shear averages use six Gauss points per axis per cell for diagnosis only. They never change acceptance. The NPZ retains packed failure bits and the CSV lists failed element IDs.
++
++The independent calculation checks XX, YY, ZZ, XY, YZ and XZ at each sample on both sides before the material screen. Keep the pair JSON, NPZ and failed-cell CSV together. Even a passing pair requires the CSV header. The final check reloads the three fields, reconciles the point counts and failure bits, and compares the saved peaks against the project references. A missing or inconsistent file invalidates the report.
+ 
+ To refresh comparisons from verified checkpoints without a new solve, run these commands in this directory. The second command also builds study.json. Older comparison stamps are invalid after the coverage patch.
+ 
+diff --git a/redwood_1500/shear_average.py b/redwood_1500/shear_average.py
+--- a/redwood_1500/shear_average.py
++++ b/redwood_1500/shear_average.py
+@@ -27,7 +27,7 @@
+ 
+ import json
+ import argparse
+-from compare import pair_stamp
++from compare import pair_stamp, checks, POINTS, REFERENCES, study_status
+ from hex64 import LOAD
+ 
+ 
+@@ -115,18 +115,21 @@
+ 
+ def finish():
+     (RESULTS / "study.json").unlink(missing_ok=True)
++    # Revalidate the fields themselves, including the first pair on a D3-only run.
++    for level in (1, 2, 3):
++        load(level)
+     pairs = []
+     for i in (2, 3):
+         r = json.loads((RESULTS / f"D{i - 1}_D{i}.json").read_text())
+         require(r["stamp"] == pair_stamp(i) and r["load_lbf"] == LOAD, "Stale results")
+         require(r["pair"] == f"D{i-1}_D{i}", "Wrong comparison pair")
+-        r["qoi_pass"] = strict_pass(r)
++        r["qoi_pass"] = checks.validate_pair(
++            RESULTS, i, r, read(i), pair_stamp(i), POINTS, REFERENCES
++        )
+         pairs.append(r)
+-    status = (
+-        "PASS"
+-        if all(r["qoi_pass"] and r["within_references"] for r in pairs)
+-        else "FAIL"
+-    )
++    require(all(r["stamp"] == pair_stamp(i) for i, r in enumerate(pairs, 2)),
++            "Inputs changed during final verification")
++    status = study_status(pairs)
+     (RESULTS / "study.json").write_text(
+         json.dumps(dict(status=status, pairs=pairs), indent=2)
+     )
+diff --git a/redwood_1500/solve.py b/redwood_1500/solve.py
+--- a/redwood_1500/solve.py
++++ b/redwood_1500/solve.py
+@@ -7,6 +7,7 @@
+ from scipy.sparse.linalg import cg, LinearOperator
+ from threadpoolctl import threadpool_limits
+ from mesh import read, RESULTS, HERE, require
++import hex64
+ from hex64 import System, support
+ 
+ 
+@@ -17,13 +18,22 @@
+ _spec.loader.exec_module(checks)
+ 
+ 
++_SOURCE = checks.source_id(HERE)
++_PARAMETERS = checks.physics(hex64, trace=False)
++
++
+ def fingerprint(m):
+-    d = sha256()
+-    for name in ("basis", "mesh", "hex64", "fast", "solve"):
+-        d.update((HERE / (name + ".py")).read_bytes())
++    require(checks.source_id(HERE) == _SOURCE and
++            checks.physics(hex64, trace=False) == _PARAMETERS,
++            "Solver source or parameters changed. Restart Python.")
++    d = sha256((_SOURCE + _PARAMETERS).encode())
+     for a in (m.xyz, m.cells, m.free):
+         d.update(a.tobytes())
+     return d.hexdigest()
++
++
++def field_shape(m):
++    return tuple(2 * len(support(a)) for a in m.axes) + (3,)
+ 
+ 
+ def plan(m):
+@@ -39,7 +49,9 @@
+ 
+ def save(m, i, interval):
+     # Check nested output creation and write access before spending time on PCG.
+-    from tempfile import TemporaryFile
++    from tempfile import TemporaryFile, NamedTemporaryFile
++    from pathlib import Path
++    model = fingerprint(m)
+ 
+     RESULTS.mkdir(parents=True, exist_ok=True)
+     with TemporaryFile(dir=RESULTS) as probe:
+@@ -85,17 +97,19 @@
+ 
+     print(f"Converged after {steps} iterations. Restoring full field...", flush=True)
+     v = reconstruct(system.expand(u))
+-    tmp = RESULTS / f"D{i}.tmp.npz"
+-    np.savez(
+-        tmp,
+-        v=v,
+-        model=fingerprint(m),
+-        digest=sha256(v).hexdigest(),
+-        residual=residual,
+-        steps=steps,
+-    )
+-    checks.invalidate_checkpoint(RESULTS, i)
+-    tmp.replace(RESULTS / f"D{i}.npz")
++    checks.check_field(v, field_shape(m))
++    require(model == fingerprint(m), "Model changed during solve")
++    digest = checks.field_digest(v, model, _PARAMETERS, i, float(residual), steps)
++    with NamedTemporaryFile(dir=RESULTS, suffix=".tmp.npz", delete=False) as handle:
++        tmp = Path(handle.name)
++    try:
++        np.savez(tmp, v=v, model=model, parameters=_PARAMETERS, version=2,
++                 level=i, digest=digest, residual=residual, steps=steps)
++        require(model == fingerprint(m), "Model changed during checkpoint write")
++        checks.invalidate_checkpoint(RESULTS, i)
++        tmp.replace(RESULTS / f"D{i}.npz")
++    finally:
++        tmp.unlink(missing_ok=True)
+     print("Saved", RESULTS / f"D{i}.npz", flush=True)
+     print("Quarter-system true relative residual", residual, flush=True)
+ 
+@@ -104,14 +118,8 @@
+     m = read(i)
+     with np.load(RESULTS / f"D{i}.npz") as data:
+         v = data["v"]
+-        require(
+-            checks.compatible(data["model"], fingerprint(m))
+-            and data["digest"] == sha256(v).hexdigest()
+-            and 0 <= data["residual"] <= 1e-8
+-            and v.shape == tuple(2 * len(support(a)) for a in m.axes) + (3,)
+-            and np.isfinite(v).all(),
+-            "Invalid or stale state",
+-        )
++        checks.check_field(v, field_shape(m))
++        checks.check_checkpoint(data, v, fingerprint(m), _PARAMETERS, i)
+     return m, v
+ 
+ 
+diff --git a/redwood_1500/test_hex64.py b/redwood_1500/test_hex64.py
+--- a/redwood_1500/test_hex64.py
++++ b/redwood_1500/test_hex64.py
+@@ -151,7 +151,9 @@
+     v[::2, ::2, ::2, 2] = np.arange(4) / 3
+     v[::2, ::2, 1::2, 2] = 1
+     peaks = {}
+-    q = evaluate(m, v, np.array([0]), operator(POINTS, [1] * 3, full=True), peaks)
++    op = operator(POINTS, [1] * 3, full=True)
++    reference = np.broadcast_to(D[:, 2], (1, 1387, 6))
++    q = evaluate(m, v, np.array([0]), op, peaks, reference)
+     np.testing.assert_allclose(q[..., 0], D[2, 2], rtol=1e-9)
+     assert peaks["shear_parallel"] < 1e-6
+     np.testing.assert_allclose(
+@@ -170,7 +172,7 @@
+         assert in_patch(b, ids).any()
+ 
+ 
+-def test_three_level_report(tmp_path, monkeypatch):
++def build_pairs(tmp_path, monkeypatch, factor=1.0):
+     """Run both comparisons on small nested bricks with a known constant strain."""
+     from types import SimpleNamespace
+     import compare, shear_average as sa, json
+@@ -200,6 +202,8 @@
+         v = np.zeros((6 * n + 2,) * 3 + (3,))
+         v[::2, ::2, ::2, 1] = support(axis) * 0.0002
+         v[::2, ::2, 1::2, 1] = 0.0002
++        if level == 2:
++            v *= factor
+         states[level] = (m, v)
+         np.savez(tmp_path / f"D{level}.npz", model="test", digest=str(level))
+     for mod in (compare, sa):
+@@ -208,6 +212,12 @@
+     monkeypatch.setattr(sa, "read", lambda i: states[i][0])
+     sa.assess(2)
+     sa.assess(3)
++
++
++def test_three_level_report(tmp_path, monkeypatch):
++    import json
++    import shear_average as sa
++    build_pairs(tmp_path, monkeypatch)
+     sa.finish()
+     r = json.loads((tmp_path / "study.json").read_text())
+     assert r["status"] == "PASS"
+@@ -220,24 +230,8 @@
+     import json
+     import pytest
+     import shear_average as sa
+-    from types import SimpleNamespace
+-
+-    m = SimpleNamespace(beam=np.array([True]), lo=np.zeros((1, 3)), h=np.full((1, 3), .25))
+-
+-    def comparison(i):
+-        pair = f"D{i-1}_D{i}"
+-        np.savez(tmp_path / (pair + ".npz"), ids=[0], worst=[[0., 0., 10.]], stamp="x")
+-        return dict(pair=pair, passed=False, failed_cells=1, within_references=True,
+-                    stamp="x", tension=dict(passed=True, failed=0),
+-                    compression=dict(passed=True, failed=0), shear=dict(passed=False, failed=1))
+-
+-    monkeypatch.setattr(sa, "RESULTS", tmp_path)
+-    monkeypatch.setattr(sa, "compare", comparison)
+-    monkeypatch.setattr(sa, "read", lambda i: m)
+-    monkeypatch.setattr(sa, "pair_stamp", lambda i: "x")
+-    monkeypatch.setattr(sa, "volume_means", lambda m, i: np.array([10.]))
++    build_pairs(tmp_path, monkeypatch, factor=1.1)
+     for i in (2, 3):
+-        sa.assess(i)
+         path = tmp_path / f"D{i-1}_D{i}.json"
+         r = json.loads(path.read_text())
+         assert not r["qoi_pass"] and not r["used_patch_average"]
+@@ -264,18 +258,101 @@
+     with pytest.raises(ValueError, match="operator"):
+         test_three_level_report(tmp_path, monkeypatch)
+     assert not (tmp_path / "study.json").exists()
+-
+-def test_one_corrupt_batch_component(tmp_path, monkeypatch):
+-    import compare
++
++def test_one_corrupt_batch_component(tmp_path, monkeypatch):
++    import compare
++    import pytest
++    original = compare.evaluate
++
++    def corrupt(*args):
++        result = original(*args)
++        result[-1, -1, 2] = 0.0
++        return result
++
++    monkeypatch.setattr(compare, "evaluate", corrupt)
++    with pytest.raises(ValueError, match="Stress mismatch"):
++        test_three_level_report(tmp_path, monkeypatch)
++    assert not (tmp_path / "D1_D2.npz").exists()
++
++
++def test_missing_or_contradictory_evidence(tmp_path, monkeypatch):
++    import json
+     import pytest
+-    original = compare.evaluate
+-
+-    def corrupt(*args):
+-        result = original(*args)
+-        result[-1, -1, 2] = 0.0
+-        return result
+-
+-    monkeypatch.setattr(compare, "evaluate", corrupt)
++    import shear_average as sa
++
++    build_pairs(tmp_path, monkeypatch)
++    sa.finish()
++    for name in ("D1_D2.npz", "D2_D3.csv"):
++        path = tmp_path / name
++        contents = path.read_bytes()
++        path.unlink()
++        with pytest.raises(ValueError):
++            sa.finish()
++        assert not (tmp_path / "study.json").exists()
++        path.write_bytes(contents + b"corrupt")
++        with pytest.raises(ValueError):
++            sa.finish()
++        path.write_bytes(contents)
++    path = tmp_path / "D1_D2.json"
++    original = path.read_text()
++    for key in ("eligible", "max_pct", "tension_zz", "within_references"):
++        r = json.loads(original)
++        if key == "eligible":
++            r["shear"][key] -= 1
++        elif key == "max_pct":
++            r["shear"][key] = 25.0
++        elif key == "tension_zz":
++            r["sampled_psi"][0][key] = 2000.0
++        else:
++            r[key] = False
++        path.write_text(json.dumps(r))
++        with pytest.raises(ValueError):
++            sa.finish()
++        assert not (tmp_path / "study.json").exists()
++    path.write_text(original)
++    sa.finish()
++
++
++def test_material_operator_every_component():
++    import pytest
++    from compare import checks
++    h = np.ones(3)
++    op = operator(POINTS, h, full=True)
++    for j in range(6):
++        col = op[:, j].copy()
++        op[:, j] = 0
++        with pytest.raises(ValueError, match="operator"):
++            checks.reference(POINTS, op, h, np.zeros(3), h, D, True)
++        op[:, j] = col
++
++
++def test_dropped_xz_material_stress():
++    import pytest
++    from types import SimpleNamespace
++    from compare import evaluate
++    m = SimpleNamespace(axes=[np.arange(2.)]*3, lo=np.zeros((1, 3)))
++    v = np.zeros((8, 8, 8, 3))
++    v[::2, ::2, ::2, 0] = np.arange(4)/3 * .003
++    v[::2, ::2, 1::2, 0] = .003
++    op = operator(POINTS, np.ones(3), full=True)
++    reference = np.broadcast_to(.003 * D[:, 5], (1, 1387, 6))
++    peaks = {}
++    evaluate(m, v, [0], op, peaks, reference)
++    assert peaks["shear_parallel"] == pytest.approx(217.8)
++    op[:, 5::6] = 0
+     with pytest.raises(ValueError, match="Stress mismatch"):
+-        test_three_level_report(tmp_path, monkeypatch)
+-    assert not (tmp_path / "D1_D2.npz").exists()
++        evaluate(m, v, [0], op, {}, reference)
++
++
++def test_both_material_screens_required():
++    import pytest
++    from compare import study_status
++    pairs = [dict(pair=name, passed=True, within_references=True)
++             for name in ("D1_D2", "D2_D3")]
++    assert study_status(pairs) == "PASS"
++    for pair in pairs:
++        pair["within_references"] = False
++        assert study_status(pairs) == "FAIL"
++        pair["within_references"] = True
++    with pytest.raises(ValueError):
++        study_status(pairs[:1])

@@ -1,0 +1,1032 @@
+diff --git a/compare.py b/compare.py
+--- a/compare.py
++++ b/compare.py
+@@ -8,7 +8,7 @@
+ import numpy as np
+ from threadpoolctl import threadpool_limits
+ from mesh import parents, require, RESULTS, CORNERS
+-from solve import load
++from solve import load, checks
+ from hex64 import shapes, D
+ 
+ 
+@@ -76,11 +76,11 @@
+     return (local(m, v, ids) @ op).reshape(len(ids), len(POINTS), 2)
+ 
+ 
+-def verify_coverage(m, ids, seen):
++def verify_coverage(m, ids, seen, expected=1):
+     require(
+         np.array_equal(np.sort(ids), np.flatnonzero(m.beam))
+         and len(seen) == len(ids)
+-        and np.all(seen == 1)
++        and np.all(seen == expected) and np.all(seen > 0)
+         and np.array_equal(np.unique(m.cells[ids]), np.flatnonzero(m.xyz[:, 2] >= 0)),
+         "Missing or repeated beam cell",
+     )
+@@ -98,6 +98,7 @@
+ 
+ def pair_stamp(level):
+     d = sha256(Path(__file__).read_bytes())
++    d.update(Path(checks.__file__).read_bytes())
+     for i in (level - 1, level):
+         with np.load(RESULTS / f"D{i}.npz") as data:
+             d.update(data["model"].tobytes() + data["digest"].tobytes())
+@@ -105,10 +106,24 @@
+ 
+ 
+ def compare(level):
++    checks.invalidate_pair(RESULTS, level)
+     stamp = pair_stamp(level)
+     a, u = load(level - 1)
+     b, v = load(level)
+     ids, p = parents(a, b)
++    parent_ids = np.flatnonzero(a.beam)
++    parent_visits = np.zeros(len(a.cells), dtype=np.int64)
++    # Count the nested intervals on each axis independently of the grouping loop.
++    expected = np.ones(len(parent_ids), dtype=np.int64)
++    for axis, coords in enumerate(b.axes):
++        lo = a.xyz[a.cells[parent_ids, 0], axis]
++        hi = a.xyz[a.cells[parent_ids, 6], axis]
++        expected *= np.searchsorted(coords, hi) - np.searchsorted(coords, lo)
++    require(np.array_equal(b.lo[ids], b.xyz[b.cells[ids, 0]])
++            and np.array_equal(a.lo[p], a.xyz[a.cells[p, 0]])
++            and np.all(a.lo[p] <= b.lo[ids])
++            and np.all(b.xyz[b.cells[ids, 6]] <= a.xyz[a.cells[p, 6]]),
++            "Wrong physical parent or cell side")
+     pattern = np.c_[a.h[p], b.h[ids], b.lo[ids] - a.lo[p]]
+     groups, index = np.unique(pattern, axis=0, return_inverse=True)
+     seen = np.zeros(len(ids), int)
+@@ -121,6 +136,8 @@
+         require(np.all(d >= 0) and np.all(d + k <= h), "Fine cell crosses parent")
+         left = operator((d + POINTS * k) / h, h)
+         right = operator(POINTS, k)
++        left_ref = checks.reference(POINTS, left, h, d, k, D, full=False)
++        right_ref = checks.reference(POINTS, right, k, np.zeros(3), k, D, full=False)
+         selected = np.flatnonzero(index.ravel() == g)
+         for start in range(0, len(selected), 256):
+             if start % 8192 == 0:
+@@ -131,6 +148,8 @@
+             require(
+                 old.shape == (len(ix), len(POINTS), 3), "Missing point or component"
+             )
++            checks.verify_values(a, u, p[ix], left_ref, old)
++            checks.verify_values(b, v, ids[ix], right_ref, new)
+             eligible, pct = screen(old, new)
+             failed = pct > LIMIT
+             counts[0, ix] = eligible.sum(axis=1)
+@@ -139,7 +158,11 @@
+             where[ix] = pct.argmax(axis=1)
+             masks[ix] = np.packbits(failed.transpose(0, 2, 1), axis=2)
+             np.add.at(seen, ix, 1)
++            np.add.at(parent_visits, p[ix], 1)
+     verify_coverage(b, ids, seen)
++    require(np.array_equal(parent_visits[parent_ids], expected)
++            and not parent_visits[~a.beam].any(), "Incorrect parent visit count")
++    verify_coverage(a, parent_ids, parent_visits[parent_ids], expected)
+     require(stamp == pair_stamp(level), "Inputs changed during comparison")
+     require(
+         np.array_equal(np.bitwise_count(masks).sum(axis=2), counts[1])
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -11,15 +11,19 @@
+ python -m pytest -q
+ ```
+ 
+-The first command only validates the three meshes and prints sizes. The tests use synthetic component data and check the mesh inputs. No production solve has been performed during setup.
++The first command only validates the three meshes and prints sizes. The root tests run all four subfolder suites in isolated Python processes as well as the baseline tests. They use synthetic fields and tagged mesh inputs. Keep the study subfolders together with study_checks.py and checkpoint_compatibility.json.
++
++Each comparison checks the original stress operators against an independent Hermite basis built from Lagrange products. It checks every batch on both element sides and counts visits to each fine cell and coarse parent. The cross-check adds comparison time. Original readings determine eligibility and convergence.
++
++The checkpoint compatibility table maps exact post-patch model fingerprints to the 11 verified pre-patch fingerprints for the same meshes and physics. Field digests and residual checks still apply. Previous comparison stamps expire with the new checks. Recompare both pairs before using the QoI viewer or publishing results. Saving a replacement checkpoint invalidates dependent reports, comparisons and images before publishing the new field.
+ 
+ ## Refined workflow
+ 
+ Run in PowerShell. The first command solves D1 and D2 and reports the first stress comparison. The second continues through D3 or runs everything from scratch.
+ 
+ ```powershell
+-.un_study.ps1 -Through 2 -Threads 12 -Every 10
+-.un_study.ps1 -Through 3 -Threads 12 -Every 10
++.\run_study.ps1 -Through 2 -Threads 12 -Every 10
++.\run_study.ps1 -Through 3 -Threads 12 -Every 10
+ ```
+ 
+ Use -Through 1 for the first level only. Completed levels in results/yz_refined are validated and reused. Interrupted iterations restart at the beginning of that level. A stale state stops the script. Rebuild one level explicitly with `python -u solve.py --solve --levels 1` (change the level as needed). The transcript is in the workspace. The full comparison writes results/yz_refined/report.json and each pair produces CSV and NPZ files.
+@@ -41,7 +45,7 @@
+ 3. **hex64.py** validates the intended constraints through the imported masks and extends the same geometric rules to added supports. Below Z = -1 inch the deep clamp fixes all 24 entries. This is a modeling choice for the fully fixed six-DOF region. From Z = -1 through 0 inclusive at Y = 0 and 8 inches, only the Uy value is fixed. All derivative entries there remain free. Elsewhere in that interval and throughout the positive-Z beam all entries are free. This enforces nodal restraints, without prescribing a continuous zero trace between nodes.
+ 4. **solve.py** uses matrix-free preconditioned conjugate gradients with the orthotropic redwood model, parabolic 7,000 lbf downward tip force and 0.0174 lbf/in³ self-weight. Eight Gauss points per axis integrate each line. The true residual must be at most 1e-8 after CG targets 1e-10.
+ 5. **compare.py** checks tension, compression and absolute YZ shear on both transitions. Each beam cell gets 1,331 closed-grid samples plus the 56 missing Hex64 support locations. The strict project screen is documented in [AGENTS.md](AGENTS.md). Pair CSVs contain failing original element IDs. NPZs retain point flags, counts and maxima. No viewer or alternate element family is bundled.
+-
+-## Inspect saved convergence maps
+-
++
++## Inspect saved convergence maps
++
+ Run `python view_qoi.py` for three interactive D1 to D2 windows. Use `python view_qoi.py shear`, `compression` or `tension` to open one. Add `--save` for PNGs or `--level 3` for a completed D2 to D3 comparison. Colors show the maximum eligible change in each cell. Yellow marks any change over 2%. Both surfaces use 50% opacity.
+diff --git a/solve.py b/solve.py
+--- a/solve.py
++++ b/solve.py
+@@ -7,6 +7,9 @@
+ from threadpoolctl import threadpool_limits
+ from mesh import read, RESULTS, HERE, require
+ from hex64 import System, support
++
++
++import study_checks as checks
+ 
+ 
+ def fingerprint(m):
+@@ -89,8 +92,8 @@
+         residual=residual,
+         steps=steps,
+     )
++    checks.invalidate_checkpoint(RESULTS, i)
+     tmp.replace(RESULTS / f"D{i}.npz")
+-    (RESULTS / "report.json").unlink(missing_ok=True)
+     print("Saved", RESULTS / f"D{i}.npz", flush=True)
+     print("Quarter-system true relative residual", residual, flush=True)
+ 
+@@ -100,7 +103,7 @@
+     with np.load(RESULTS / f"D{i}.npz") as data:
+         v = data["v"]
+         require(
+-            data["model"] == fingerprint(m)
++            checks.compatible(data["model"], fingerprint(m))
+             and data["digest"] == sha256(v).hexdigest()
+             and 0 <= data["residual"] <= 1e-8
+             and v.shape == tuple(2 * len(support(a)) for a in m.axes) + (3,)
+diff --git a/redwood_1500/compare.py b/redwood_1500/compare.py
+--- a/redwood_1500/compare.py
++++ b/redwood_1500/compare.py
+@@ -9,7 +9,7 @@
+ import numpy as np
+ from threadpoolctl import threadpool_limits
+ from mesh import parents, require, RESULTS, CORNERS
+-from solve import load
++from solve import load, checks
+ from hex64 import shapes, D
+ 
+ 
+@@ -87,11 +87,11 @@
+     return (local(m, v, ids) @ op).reshape(len(ids), len(POINTS), 2)
+ 
+ 
+-def verify_coverage(m, ids, seen):
++def verify_coverage(m, ids, seen, expected=1):
+     require(
+         np.array_equal(np.sort(ids), np.flatnonzero(m.beam))
+         and len(seen) == len(ids)
+-        and np.all(seen == 1)
++        and np.all(seen == expected) and np.all(seen > 0)
+         and np.array_equal(np.unique(m.cells[ids]), np.flatnonzero(m.xyz[:, 2] >= 0)),
+         "Missing or repeated beam cell",
+     )
+@@ -109,6 +109,7 @@
+ 
+ def pair_stamp(level):
+     d = sha256(Path(__file__).read_bytes())
++    d.update(Path(checks.__file__).read_bytes())
+     for i in (level - 1, level):
+         with np.load(RESULTS / f"D{i}.npz") as data:
+             d.update(data["model"].tobytes() + data["digest"].tobytes())
+@@ -139,10 +140,24 @@
+ 
+ 
+ def compare(level):
++    checks.invalidate_pair(RESULTS, level)
+     stamp = pair_stamp(level)
+     a, u = load(level - 1)
+     b, v = load(level)
+     ids, p = parents(a, b)
++    parent_ids = np.flatnonzero(a.beam)
++    parent_visits = np.zeros(len(a.cells), dtype=np.int64)
++    # Count the nested intervals on each axis independently of the grouping loop.
++    expected = np.ones(len(parent_ids), dtype=np.int64)
++    for axis, coords in enumerate(b.axes):
++        lo = a.xyz[a.cells[parent_ids, 0], axis]
++        hi = a.xyz[a.cells[parent_ids, 6], axis]
++        expected *= np.searchsorted(coords, hi) - np.searchsorted(coords, lo)
++    require(np.array_equal(b.lo[ids], b.xyz[b.cells[ids, 0]])
++            and np.array_equal(a.lo[p], a.xyz[a.cells[p, 0]])
++            and np.all(a.lo[p] <= b.lo[ids])
++            and np.all(b.xyz[b.cells[ids, 6]] <= a.xyz[a.cells[p, 6]]),
++            "Wrong physical parent or cell side")
+     pattern = np.c_[a.h[p], b.h[ids], b.lo[ids] - a.lo[p]]
+     groups, index = np.unique(pattern, axis=0, return_inverse=True)
+     seen = np.zeros(len(ids), int)
+@@ -156,6 +171,8 @@
+         require(np.all(d >= 0) and np.all(d + k <= h), "Fine cell crosses parent")
+         left = operator((d + POINTS * k) / h, h, full=True)
+         right = operator(POINTS, k, full=True)
++        left_ref = checks.reference(POINTS, left, h, d, k, D, full=True)
++        right_ref = checks.reference(POINTS, right, k, np.zeros(3), k, D, full=True)
+         selected = np.flatnonzero(index.ravel() == g)
+         for start in range(0, len(selected), 256):
+             if start % 8192 == 0:
+@@ -169,6 +186,8 @@
+             require(
+                 old.shape == (len(ix), len(POINTS), 3), "Missing point or component"
+             )
++            checks.verify_values(a, u, p[ix], left_ref, old)
++            checks.verify_values(b, v, ids[ix], right_ref, new)
+             eligible, pct = screen(old, new)
+             failed = pct > LIMIT
+             counts[0, ix] = eligible.sum(axis=1)
+@@ -177,7 +196,11 @@
+             where[ix] = pct.argmax(axis=1)
+             masks[ix] = np.packbits(failed.transpose(0, 2, 1), axis=2)
+             np.add.at(seen, ix, 1)
++            np.add.at(parent_visits, p[ix], 1)
+     verify_coverage(b, ids, seen)
++    require(np.array_equal(parent_visits[parent_ids], expected)
++            and not parent_visits[~a.beam].any(), "Incorrect parent visit count")
++    verify_coverage(a, parent_ids, parent_visits[parent_ids], expected)
+     require(stamp == pair_stamp(level), "Inputs changed during comparison")
+     require(
+         np.array_equal(np.bitwise_count(masks).sum(axis=2), counts[1])
+diff --git a/redwood_1500/README.md b/redwood_1500/README.md
+--- a/redwood_1500/README.md
++++ b/redwood_1500/README.md
+@@ -1,17 +1,22 @@
+-# Redwood 1,500 lbf tapered Hex64 study
+-
+-From this directory in PowerShell run
+-
+-    .\run_study.ps1 -Through 3 -Threads 20 -Every 10
+-
+-The launcher uses the same refined VTK meshes, FEM_MICROMESH_ROOT, one-inch bilateral Y taper, gravity (0.0174 lbf/in^3) and parabolic tip traction profile as ../tapered. Only the end force changes from 7,000 to 1,500 lbf. The previous D2 sampled peak of 2,519.81 psi scales to about 540 psi as a planning estimate. Gravity stays fixed so solve afresh. No old checkpoint is reused. Restart the command to validate and reuse completed densities. No resume within an iteration. D3 is large (about 34 GiB estimated working budget, actual peak may differ).
+-
+-## Reading results
+-
+-See results/yz_refined/D1_D2.json and D2_D3.json. The launcher stops before D3 if the first pair misses either screen. study.json combines both pairs. The raw passed flag and compare.py are always strict pointwise diagnostics. qoi_pass applies the limited shear exception. within_references checks sampled stresses independently. Both must pass for both pairs. Run python view_psi.py --level 2 for support-peak images. The numerical screen samples more locations than these images.
+-
+-Every fine beam cell contributes 1,387 one-sided samples including all Hermite supports. Retain both values if either magnitude reaches 3 psi. At most 2% relative change from the coarser value is accepted. No exception for axial tension or compression. If all failing absolute YZ shear samples are confined to cells wholly within 0.25 inch of Y=0 or 8 and Z=0 through 0.5 inch, check all eligible D1 volumes there using the mean of absolute YZ shear (six Gauss points per axis per cell). Both pairs use those same physical D1 volumes. No averaging outside this region for acceptance. Preserve all pointwise failures in the NPZ and CSV files.
+-
+-## Material screen
+-
++# Redwood 1,500 lbf tapered Hex64 study
++
++From this directory in PowerShell run
++
++    .\run_study.ps1 -Through 3 -Threads 20 -Every 10
++
++The launcher uses the same refined VTK meshes, FEM_MICROMESH_ROOT, one-inch bilateral Y taper, gravity (0.0174 lbf/in^3) and parabolic tip traction profile as ../tapered. Only the end force changes from 7,000 to 1,500 lbf. The previous D2 sampled peak of 2,519.81 psi scales to about 540 psi as a planning estimate. Gravity stays fixed so solve afresh. No old checkpoint is reused. Restart the command to validate and reuse completed densities. No resume within an iteration. D3 is large (about 34 GiB estimated working budget, actual peak may differ).
++
++## Reading results
++
++See results/yz_refined/D1_D2.json and D2_D3.json. The launcher stops before D3 if the first pair misses either screen. study.json combines both pairs. Both passed and qoi_pass require zero eligible pointwise failures in all three components, including the clamp. within_references checks sampled stresses independently. Both must pass for both pairs. Run python view_psi.py --level 2 for support-peak images. The numerical screen samples more locations than these images.
++
++Every fine beam cell contributes 1,387 one-sided samples including all Hermite supports. Retain both values if either magnitude reaches 3 psi. At most 2% relative change from the coarser value is accepted. One failure anywhere fails the pair. The D1-volume absolute shear averages use six Gauss points per axis per cell for diagnosis only. They never change acceptance. The NPZ retains packed failure bits and the CSV lists failed element IDs.
++
++To refresh comparisons from verified checkpoints without a new solve, run these commands in this directory. The second command also builds study.json. Older comparison stamps are invalid after the coverage patch.
++
++    python shear_average.py --pair 2
++    python shear_average.py --pair 3
++
++## Material screen
++
+ [Project README](https://github.com/cognitiveforge630/HermiteStructural) and [Redwood Select Structural dimension lumber table](https://getredwood.com/wp-content/uploads/2024/07/2022-Structural-Design-Values.pdf). Unadjusted references in psi. Z is parallel to grain. Compare tensile ZZ to 625 and compressive ZZ to 1,100, using the lower tension value even in bending. Compare resultant longitudinal shear sqrt(YZ^2 + XZ^2) to 160 and transverse principal compression to 425. No averaging or noise floor applies to these sampled beam peaks. The stub is excluded. Transverse principal tension is reported without a design rating. Von Mises is visualization only. The study does not establish structural safety, connection capacity, adjusted design values, or NASA certification.
+diff --git a/redwood_1500/shear_average.py b/redwood_1500/shear_average.py
+--- a/redwood_1500/shear_average.py
++++ b/redwood_1500/shear_average.py
+@@ -58,6 +58,12 @@
+     return result
+ 
+ 
++def strict_pass(report):
++    return (report["passed"] is True and report["failed_cells"] == 0
++            and all(report[key]["passed"] is True and report[key]["failed"] == 0
++                    for key in ("tension", "compression", "shear")))
++
++
+ def assess(level):
+     report = compare(level)
+     prefix = RESULTS / report["pair"]
+@@ -80,21 +86,14 @@
+         header="D1_id,x,y,z,patch,old_mean_abs_psi,new_mean_abs_psi,eligible,pct",
+         comments="",
+     )
+-    use = bool(failures.any() and outside == 0)
+-    passed = bool(
+-        report["tension"]["passed"]
+-        and report["compression"]["passed"]
+-        and (
+-            not failures.any()
+-            or (use and eligible[region].any() and (pct[region] <= LIMIT).all())
+-        )
+-    )
++    passed = strict_pass(report)
++    maximum = float(pct[region].max()) if region.any() else None
+     report.update(
+         load_lbf=LOAD,
+         outside_shear_failures=outside,
+-        used_patch_average=use,
++        used_patch_average=False,
+         patch_eligible=int(eligible[region].sum()),
+-        patch_max_pct=float(pct[region].max()),
++        patch_max_pct="infinite" if maximum == np.inf else maximum,
+         qoi_pass=passed,
+     )
+     require(report["stamp"] == pair_stamp(level), "State changed")
+@@ -115,10 +114,13 @@
+ 
+ 
+ def finish():
++    (RESULTS / "study.json").unlink(missing_ok=True)
+     pairs = []
+     for i in (2, 3):
+         r = json.loads((RESULTS / f"D{i - 1}_D{i}.json").read_text())
+         require(r["stamp"] == pair_stamp(i) and r["load_lbf"] == LOAD, "Stale results")
++        require(r["pair"] == f"D{i-1}_D{i}", "Wrong comparison pair")
++        r["qoi_pass"] = strict_pass(r)
+         pairs.append(r)
+     status = (
+         "PASS"
+diff --git a/redwood_1500/solve.py b/redwood_1500/solve.py
+--- a/redwood_1500/solve.py
++++ b/redwood_1500/solve.py
+@@ -8,6 +8,13 @@
+ from threadpoolctl import threadpool_limits
+ from mesh import read, RESULTS, HERE, require
+ from hex64 import System, support
++
++
++# Load the shared checks without changing imports for this variant's solver.
++from importlib.util import module_from_spec, spec_from_file_location
++_spec = spec_from_file_location("study_checks", HERE.parent / "study_checks.py")
++checks = module_from_spec(_spec)
++_spec.loader.exec_module(checks)
+ 
+ 
+ def fingerprint(m):
+@@ -87,8 +94,8 @@
+         residual=residual,
+         steps=steps,
+     )
++    checks.invalidate_checkpoint(RESULTS, i)
+     tmp.replace(RESULTS / f"D{i}.npz")
+-    (RESULTS / "report.json").unlink(missing_ok=True)
+     print("Saved", RESULTS / f"D{i}.npz", flush=True)
+     print("Quarter-system true relative residual", residual, flush=True)
+ 
+@@ -98,7 +105,7 @@
+     with np.load(RESULTS / f"D{i}.npz") as data:
+         v = data["v"]
+         require(
+-            data["model"] == fingerprint(m)
++            checks.compatible(data["model"], fingerprint(m))
+             and data["digest"] == sha256(v).hexdigest()
+             and 0 <= data["residual"] <= 1e-8
+             and v.shape == tuple(2 * len(support(a)) for a in m.axes) + (3,)
+diff --git a/redwood_1500/test_hex64.py b/redwood_1500/test_hex64.py
+--- a/redwood_1500/test_hex64.py
++++ b/redwood_1500/test_hex64.py
+@@ -108,6 +108,12 @@
+     solve.save(m, 1, 10)
+     assert (path / "D1.npz").is_file()
+     assert not (path / "D1.tmp.npz").exists()
++    assert solve.load(1)[1].shape == (14, 14, 8, 3)
++    stale = [path / name for name in ("study.json", "D1_D2.json", "D1_tension_psi.png")]
++    for output in stale:
++        output.write_text("stale")
++    solve.save(m, 1, 10)
++    assert not any(output.exists() for output in stale)
+     assert solve.load(1)[1].shape == (14, 14, 8, 3)
+ 
+ 
+@@ -209,3 +215,67 @@
+         np.testing.assert_allclose(
+             pair["sampled_psi"][1]["shear_parallel"], 0.0002 * D[4, 4]
+         )
++
++def test_clamp_failure_cannot_pass(tmp_path, monkeypatch):
++    import json
++    import pytest
++    import shear_average as sa
++    from types import SimpleNamespace
++
++    m = SimpleNamespace(beam=np.array([True]), lo=np.zeros((1, 3)), h=np.full((1, 3), .25))
++
++    def comparison(i):
++        pair = f"D{i-1}_D{i}"
++        np.savez(tmp_path / (pair + ".npz"), ids=[0], worst=[[0., 0., 10.]], stamp="x")
++        return dict(pair=pair, passed=False, failed_cells=1, within_references=True,
++                    stamp="x", tension=dict(passed=True, failed=0),
++                    compression=dict(passed=True, failed=0), shear=dict(passed=False, failed=1))
++
++    monkeypatch.setattr(sa, "RESULTS", tmp_path)
++    monkeypatch.setattr(sa, "compare", comparison)
++    monkeypatch.setattr(sa, "read", lambda i: m)
++    monkeypatch.setattr(sa, "pair_stamp", lambda i: "x")
++    monkeypatch.setattr(sa, "volume_means", lambda m, i: np.array([10.]))
++    for i in (2, 3):
++        sa.assess(i)
++        path = tmp_path / f"D{i-1}_D{i}.json"
++        r = json.loads(path.read_text())
++        assert not r["qoi_pass"] and not r["used_patch_average"]
++        r["qoi_pass"] = True  # A stale override must not control the final decision.
++        path.write_text(json.dumps(r))
++    with pytest.raises(SystemExit) as exc:
++        sa.finish()
++    assert exc.value.code == 2
++    assert json.loads((tmp_path / "study.json").read_text())["status"] == "FAIL"
++
++
++def test_duplicate_shear_column_rejected(tmp_path, monkeypatch):
++    import compare
++    import pytest
++    original = compare.operator
++
++    def duplicate(*args, **kwargs):
++        op = original(*args, **kwargs)
++        if kwargs.get("full"):
++            op[:, 4] = op[:, 10]
++        return op
++
++    monkeypatch.setattr(compare, "operator", duplicate)
++    with pytest.raises(ValueError, match="operator"):
++        test_three_level_report(tmp_path, monkeypatch)
++    assert not (tmp_path / "study.json").exists()
++
++def test_one_corrupt_batch_component(tmp_path, monkeypatch):
++    import compare
++    import pytest
++    original = compare.evaluate
++
++    def corrupt(*args):
++        result = original(*args)
++        result[-1, -1, 2] = 0.0
++        return result
++
++    monkeypatch.setattr(compare, "evaluate", corrupt)
++    with pytest.raises(ValueError, match="Stress mismatch"):
++        test_three_level_report(tmp_path, monkeypatch)
++    assert not (tmp_path / "D1_D2.npz").exists()
+diff --git a/continuous/compare.py b/continuous/compare.py
+--- a/continuous/compare.py
++++ b/continuous/compare.py
+@@ -8,7 +8,7 @@
+ import numpy as np
+ from threadpoolctl import threadpool_limits
+ from mesh import parents, require, RESULTS, CORNERS
+-from solve import load
++from solve import load, checks
+ from hex64 import shapes, D
+ 
+ 
+@@ -76,11 +76,11 @@
+     return (local(m, v, ids) @ op).reshape(len(ids), len(POINTS), 2)
+ 
+ 
+-def verify_coverage(m, ids, seen):
++def verify_coverage(m, ids, seen, expected=1):
+     require(
+         np.array_equal(np.sort(ids), np.flatnonzero(m.beam))
+         and len(seen) == len(ids)
+-        and np.all(seen == 1)
++        and np.all(seen == expected) and np.all(seen > 0)
+         and np.array_equal(np.unique(m.cells[ids]), np.flatnonzero(m.xyz[:, 2] >= 0)),
+         "Missing or repeated beam cell",
+     )
+@@ -98,6 +98,7 @@
+ 
+ def pair_stamp(level):
+     d = sha256(Path(__file__).read_bytes())
++    d.update(Path(checks.__file__).read_bytes())
+     for i in (level - 1, level):
+         with np.load(RESULTS / f"D{i}.npz") as data:
+             d.update(data["model"].tobytes() + data["digest"].tobytes())
+@@ -105,10 +106,24 @@
+ 
+ 
+ def compare(level):
++    checks.invalidate_pair(RESULTS, level)
+     stamp = pair_stamp(level)
+     a, u = load(level - 1)
+     b, v = load(level)
+     ids, p = parents(a, b)
++    parent_ids = np.flatnonzero(a.beam)
++    parent_visits = np.zeros(len(a.cells), dtype=np.int64)
++    # Count the nested intervals on each axis independently of the grouping loop.
++    expected = np.ones(len(parent_ids), dtype=np.int64)
++    for axis, coords in enumerate(b.axes):
++        lo = a.xyz[a.cells[parent_ids, 0], axis]
++        hi = a.xyz[a.cells[parent_ids, 6], axis]
++        expected *= np.searchsorted(coords, hi) - np.searchsorted(coords, lo)
++    require(np.array_equal(b.lo[ids], b.xyz[b.cells[ids, 0]])
++            and np.array_equal(a.lo[p], a.xyz[a.cells[p, 0]])
++            and np.all(a.lo[p] <= b.lo[ids])
++            and np.all(b.xyz[b.cells[ids, 6]] <= a.xyz[a.cells[p, 6]]),
++            "Wrong physical parent or cell side")
+     pattern = np.c_[a.h[p], b.h[ids], b.lo[ids] - a.lo[p]]
+     groups, index = np.unique(pattern, axis=0, return_inverse=True)
+     seen = np.zeros(len(ids), int)
+@@ -121,6 +136,8 @@
+         require(np.all(d >= 0) and np.all(d + k <= h), "Fine cell crosses parent")
+         left = operator((d + POINTS * k) / h, h)
+         right = operator(POINTS, k)
++        left_ref = checks.reference(POINTS, left, h, d, k, D, full=False)
++        right_ref = checks.reference(POINTS, right, k, np.zeros(3), k, D, full=False)
+         selected = np.flatnonzero(index.ravel() == g)
+         for start in range(0, len(selected), 256):
+             if start % 8192 == 0:
+@@ -131,6 +148,8 @@
+             require(
+                 old.shape == (len(ix), len(POINTS), 3), "Missing point or component"
+             )
++            checks.verify_values(a, u, p[ix], left_ref, old)
++            checks.verify_values(b, v, ids[ix], right_ref, new)
+             eligible, pct = screen(old, new)
+             failed = pct > LIMIT
+             counts[0, ix] = eligible.sum(axis=1)
+@@ -139,7 +158,11 @@
+             where[ix] = pct.argmax(axis=1)
+             masks[ix] = np.packbits(failed.transpose(0, 2, 1), axis=2)
+             np.add.at(seen, ix, 1)
++            np.add.at(parent_visits, p[ix], 1)
+     verify_coverage(b, ids, seen)
++    require(np.array_equal(parent_visits[parent_ids], expected)
++            and not parent_visits[~a.beam].any(), "Incorrect parent visit count")
++    verify_coverage(a, parent_ids, parent_visits[parent_ids], expected)
+     require(stamp == pair_stamp(level), "Inputs changed during comparison")
+     require(
+         np.array_equal(np.bitwise_count(masks).sum(axis=2), counts[1])
+diff --git a/continuous/solve.py b/continuous/solve.py
+--- a/continuous/solve.py
++++ b/continuous/solve.py
+@@ -7,6 +7,13 @@
+ from threadpoolctl import threadpool_limits
+ from mesh import read, RESULTS, HERE, require
+ from hex64 import System, support
++
++
++# Load the shared checks without changing imports for this variant's solver.
++from importlib.util import module_from_spec, spec_from_file_location
++_spec = spec_from_file_location("study_checks", HERE.parent / "study_checks.py")
++checks = module_from_spec(_spec)
++_spec.loader.exec_module(checks)
+ 
+ 
+ def fingerprint(m):
+@@ -89,8 +96,8 @@
+         residual=residual,
+         steps=steps,
+     )
++    checks.invalidate_checkpoint(RESULTS, i)
+     tmp.replace(RESULTS / f"D{i}.npz")
+-    (RESULTS / "report.json").unlink(missing_ok=True)
+     print("Saved", RESULTS / f"D{i}.npz", flush=True)
+     print("Quarter-system true relative residual", residual, flush=True)
+ 
+@@ -100,7 +107,7 @@
+     with np.load(RESULTS / f"D{i}.npz") as data:
+         v = data["v"]
+         require(
+-            data["model"] == fingerprint(m)
++            checks.compatible(data["model"], fingerprint(m))
+             and data["digest"] == sha256(v).hexdigest()
+             and 0 <= data["residual"] <= 1e-8
+             and v.shape == tuple(2 * len(support(a)) for a in m.axes) + (3,)
+diff --git a/spring_z0/compare.py b/spring_z0/compare.py
+--- a/spring_z0/compare.py
++++ b/spring_z0/compare.py
+@@ -8,7 +8,7 @@
+ import numpy as np
+ from threadpoolctl import threadpool_limits
+ from mesh import parents, require, RESULTS, CORNERS
+-from solve import load
++from solve import load, checks
+ from hex64 import shapes, D
+ 
+ 
+@@ -76,11 +76,11 @@
+     return (local(m, v, ids) @ op).reshape(len(ids), len(POINTS), 2)
+ 
+ 
+-def verify_coverage(m, ids, seen):
++def verify_coverage(m, ids, seen, expected=1):
+     require(
+         np.array_equal(np.sort(ids), np.flatnonzero(m.beam))
+         and len(seen) == len(ids)
+-        and np.all(seen == 1)
++        and np.all(seen == expected) and np.all(seen > 0)
+         and np.array_equal(np.unique(m.cells[ids]), np.flatnonzero(m.xyz[:, 2] >= 0)),
+         "Missing or repeated beam cell",
+     )
+@@ -98,6 +98,7 @@
+ 
+ def pair_stamp(level):
+     d = sha256(Path(__file__).read_bytes())
++    d.update(Path(checks.__file__).read_bytes())
+     for i in (level - 1, level):
+         with np.load(RESULTS / f"D{i}.npz") as data:
+             d.update(data["model"].tobytes() + data["digest"].tobytes())
+@@ -105,10 +106,24 @@
+ 
+ 
+ def compare(level):
++    checks.invalidate_pair(RESULTS, level)
+     stamp = pair_stamp(level)
+     a, u = load(level - 1)
+     b, v = load(level)
+     ids, p = parents(a, b)
++    parent_ids = np.flatnonzero(a.beam)
++    parent_visits = np.zeros(len(a.cells), dtype=np.int64)
++    # Count the nested intervals on each axis independently of the grouping loop.
++    expected = np.ones(len(parent_ids), dtype=np.int64)
++    for axis, coords in enumerate(b.axes):
++        lo = a.xyz[a.cells[parent_ids, 0], axis]
++        hi = a.xyz[a.cells[parent_ids, 6], axis]
++        expected *= np.searchsorted(coords, hi) - np.searchsorted(coords, lo)
++    require(np.array_equal(b.lo[ids], b.xyz[b.cells[ids, 0]])
++            and np.array_equal(a.lo[p], a.xyz[a.cells[p, 0]])
++            and np.all(a.lo[p] <= b.lo[ids])
++            and np.all(b.xyz[b.cells[ids, 6]] <= a.xyz[a.cells[p, 6]]),
++            "Wrong physical parent or cell side")
+     pattern = np.c_[a.h[p], b.h[ids], b.lo[ids] - a.lo[p]]
+     groups, index = np.unique(pattern, axis=0, return_inverse=True)
+     seen = np.zeros(len(ids), int)
+@@ -121,6 +136,8 @@
+         require(np.all(d >= 0) and np.all(d + k <= h), "Fine cell crosses parent")
+         left = operator((d + POINTS * k) / h, h)
+         right = operator(POINTS, k)
++        left_ref = checks.reference(POINTS, left, h, d, k, D, full=False)
++        right_ref = checks.reference(POINTS, right, k, np.zeros(3), k, D, full=False)
+         selected = np.flatnonzero(index.ravel() == g)
+         for start in range(0, len(selected), 256):
+             if start % 8192 == 0:
+@@ -131,6 +148,8 @@
+             require(
+                 old.shape == (len(ix), len(POINTS), 3), "Missing point or component"
+             )
++            checks.verify_values(a, u, p[ix], left_ref, old)
++            checks.verify_values(b, v, ids[ix], right_ref, new)
+             eligible, pct = screen(old, new)
+             failed = pct > LIMIT
+             counts[0, ix] = eligible.sum(axis=1)
+@@ -139,7 +158,11 @@
+             where[ix] = pct.argmax(axis=1)
+             masks[ix] = np.packbits(failed.transpose(0, 2, 1), axis=2)
+             np.add.at(seen, ix, 1)
++            np.add.at(parent_visits, p[ix], 1)
+     verify_coverage(b, ids, seen)
++    require(np.array_equal(parent_visits[parent_ids], expected)
++            and not parent_visits[~a.beam].any(), "Incorrect parent visit count")
++    verify_coverage(a, parent_ids, parent_visits[parent_ids], expected)
+     require(stamp == pair_stamp(level), "Inputs changed during comparison")
+     require(
+         np.array_equal(np.bitwise_count(masks).sum(axis=2), counts[1])
+diff --git a/spring_z0/solve.py b/spring_z0/solve.py
+--- a/spring_z0/solve.py
++++ b/spring_z0/solve.py
+@@ -7,6 +7,13 @@
+ from threadpoolctl import threadpool_limits
+ from mesh import read, RESULTS, HERE, require
+ from hex64 import System, support
++
++
++# Load the shared checks without changing imports for this variant's solver.
++from importlib.util import module_from_spec, spec_from_file_location
++_spec = spec_from_file_location("study_checks", HERE.parent / "study_checks.py")
++checks = module_from_spec(_spec)
++_spec.loader.exec_module(checks)
+ 
+ 
+ def fingerprint(m):
+@@ -89,8 +96,8 @@
+         residual=residual,
+         steps=steps,
+     )
++    checks.invalidate_checkpoint(RESULTS, i)
+     tmp.replace(RESULTS / f"D{i}.npz")
+-    (RESULTS / "report.json").unlink(missing_ok=True)
+     print("Saved", RESULTS / f"D{i}.npz", flush=True)
+     print("Quarter-system true relative residual", residual, flush=True)
+ 
+@@ -100,7 +107,7 @@
+     with np.load(RESULTS / f"D{i}.npz") as data:
+         v = data["v"]
+         require(
+-            data["model"] == fingerprint(m)
++            checks.compatible(data["model"], fingerprint(m))
+             and data["digest"] == sha256(v).hexdigest()
+             and 0 <= data["residual"] <= 1e-8
+             and v.shape == tuple(2 * len(support(a)) for a in m.axes) + (3,)
+diff --git a/tapered/compare.py b/tapered/compare.py
+--- a/tapered/compare.py
++++ b/tapered/compare.py
+@@ -9,7 +9,7 @@
+ import numpy as np
+ from threadpoolctl import threadpool_limits
+ from mesh import parents, require, RESULTS, CORNERS
+-from solve import load
++from solve import load, checks
+ from hex64 import shapes, D
+ 
+ 
+@@ -77,11 +77,11 @@
+     return (local(m, v, ids) @ op).reshape(len(ids), len(POINTS), 2)
+ 
+ 
+-def verify_coverage(m, ids, seen):
++def verify_coverage(m, ids, seen, expected=1):
+     require(
+         np.array_equal(np.sort(ids), np.flatnonzero(m.beam))
+         and len(seen) == len(ids)
+-        and np.all(seen == 1)
++        and np.all(seen == expected) and np.all(seen > 0)
+         and np.array_equal(np.unique(m.cells[ids]), np.flatnonzero(m.xyz[:, 2] >= 0)),
+         "Missing or repeated beam cell",
+     )
+@@ -99,6 +99,7 @@
+ 
+ def pair_stamp(level):
+     d = sha256(Path(__file__).read_bytes())
++    d.update(Path(checks.__file__).read_bytes())
+     for i in (level - 1, level):
+         with np.load(RESULTS / f"D{i}.npz") as data:
+             d.update(data["model"].tobytes() + data["digest"].tobytes())
+@@ -106,10 +107,24 @@
+ 
+ 
+ def compare(level):
++    checks.invalidate_pair(RESULTS, level)
+     stamp = pair_stamp(level)
+     a, u = load(level - 1)
+     b, v = load(level)
+     ids, p = parents(a, b)
++    parent_ids = np.flatnonzero(a.beam)
++    parent_visits = np.zeros(len(a.cells), dtype=np.int64)
++    # Count the nested intervals on each axis independently of the grouping loop.
++    expected = np.ones(len(parent_ids), dtype=np.int64)
++    for axis, coords in enumerate(b.axes):
++        lo = a.xyz[a.cells[parent_ids, 0], axis]
++        hi = a.xyz[a.cells[parent_ids, 6], axis]
++        expected *= np.searchsorted(coords, hi) - np.searchsorted(coords, lo)
++    require(np.array_equal(b.lo[ids], b.xyz[b.cells[ids, 0]])
++            and np.array_equal(a.lo[p], a.xyz[a.cells[p, 0]])
++            and np.all(a.lo[p] <= b.lo[ids])
++            and np.all(b.xyz[b.cells[ids, 6]] <= a.xyz[a.cells[p, 6]]),
++            "Wrong physical parent or cell side")
+     pattern = np.c_[a.h[p], b.h[ids], b.lo[ids] - a.lo[p]]
+     groups, index = np.unique(pattern, axis=0, return_inverse=True)
+     seen = np.zeros(len(ids), int)
+@@ -122,6 +137,8 @@
+         require(np.all(d >= 0) and np.all(d + k <= h), "Fine cell crosses parent")
+         left = operator((d + POINTS * k) / h, h)
+         right = operator(POINTS, k)
++        left_ref = checks.reference(POINTS, left, h, d, k, D, full=False)
++        right_ref = checks.reference(POINTS, right, k, np.zeros(3), k, D, full=False)
+         selected = np.flatnonzero(index.ravel() == g)
+         for start in range(0, len(selected), 256):
+             if start % 8192 == 0:
+@@ -132,6 +149,8 @@
+             require(
+                 old.shape == (len(ix), len(POINTS), 3), "Missing point or component"
+             )
++            checks.verify_values(a, u, p[ix], left_ref, old)
++            checks.verify_values(b, v, ids[ix], right_ref, new)
+             eligible, pct = screen(old, new)
+             failed = pct > LIMIT
+             counts[0, ix] = eligible.sum(axis=1)
+@@ -140,7 +159,11 @@
+             where[ix] = pct.argmax(axis=1)
+             masks[ix] = np.packbits(failed.transpose(0, 2, 1), axis=2)
+             np.add.at(seen, ix, 1)
++            np.add.at(parent_visits, p[ix], 1)
+     verify_coverage(b, ids, seen)
++    require(np.array_equal(parent_visits[parent_ids], expected)
++            and not parent_visits[~a.beam].any(), "Incorrect parent visit count")
++    verify_coverage(a, parent_ids, parent_visits[parent_ids], expected)
+     require(stamp == pair_stamp(level), "Inputs changed during comparison")
+     require(
+         np.array_equal(np.bitwise_count(masks).sum(axis=2), counts[1])
+diff --git a/tapered/solve.py b/tapered/solve.py
+--- a/tapered/solve.py
++++ b/tapered/solve.py
+@@ -8,6 +8,13 @@
+ from threadpoolctl import threadpool_limits
+ from mesh import read, RESULTS, HERE, require
+ from hex64 import System, support
++
++
++# Load the shared checks without changing imports for this variant's solver.
++from importlib.util import module_from_spec, spec_from_file_location
++_spec = spec_from_file_location("study_checks", HERE.parent / "study_checks.py")
++checks = module_from_spec(_spec)
++_spec.loader.exec_module(checks)
+ 
+ 
+ def fingerprint(m):
+@@ -87,8 +94,8 @@
+         residual=residual,
+         steps=steps,
+     )
++    checks.invalidate_checkpoint(RESULTS, i)
+     tmp.replace(RESULTS / f"D{i}.npz")
+-    (RESULTS / "report.json").unlink(missing_ok=True)
+     print("Saved", RESULTS / f"D{i}.npz", flush=True)
+     print("Quarter-system true relative residual", residual, flush=True)
+ 
+@@ -98,7 +105,7 @@
+     with np.load(RESULTS / f"D{i}.npz") as data:
+         v = data["v"]
+         require(
+-            data["model"] == fingerprint(m)
++            checks.compatible(data["model"], fingerprint(m))
+             and data["digest"] == sha256(v).hexdigest()
+             and 0 <= data["residual"] <= 1e-8
+             and v.shape == tuple(2 * len(support(a)) for a in m.axes) + (3,)
+diff --git a/study_checks.py b/study_checks.py
+new file mode 100644
+--- /dev/null
++++ b/study_checks.py
+@@ -0,0 +1,102 @@
++"""Shared checks for the five independently launched Hex64 studies."""
++
++from pathlib import Path
++import json
++import numpy as np
++
++
++def compatible(saved, current):
++    if saved == current:
++        return True
++    # Only the exact model/mesh pairs verified before the output-only solver patch.
++    mapping = json.loads(Path(__file__).with_name("checkpoint_compatibility.json").read_text())
++    return mapping.get(current) == str(saved)
++
++
++def invalidate_pair(root, level):
++    pair = f"D{level-1}_D{level}"
++    names = ["study.json", "report.json", pair + ".json", pair + ".npz",
++             pair + ".csv", pair + "_shear_average.csv"]
++    names.extend(f"{pair}_{field}.png" for field in ("tension", "compression", "shear"))
++    if level == 2:
++        names.append("before_after.csv")
++    for name in names:
++        (root / name).unlink(missing_ok=True)
++
++
++def invalidate_checkpoint(root, level):
++    """Invalidate before publishing a checkpoint. Abort replacement on cleanup error."""
++    for pair in (2, 3):
++        if level in (pair - 1, pair):
++            invalidate_pair(root, pair)
++    # Both shear diagnostics use D1 physical volumes.
++    if level == 1:
++        for suffix in (".json", "_shear_average.csv"):
++            (root / ("D2_D3" + suffix)).unlink(missing_ok=True)
++    for field in ("von_mises", "compression", "tension", "shear"):
++        (root / f"D{level}_{field}_psi.png").unlink(missing_ok=True)
++
++
++def _line(t, width):
++    """Cardinal Hermite basis from Lagrange products, independent of basis.py."""
++    nodes = np.arange(4) / 3
++    u = t[:, None] - nodes
++    L = np.ones_like(u)
++    dL = np.zeros_like(u)
++    slope = np.zeros(4)
++    for i in range(4):
++        for j in range(4):
++            if i == j:
++                continue
++            w = 1 / (nodes[i] - nodes[j])
++            slope[i] += w
++            dL[:, i] = w * (L[:, i] + u[:, j] * dL[:, i])
++            L[:, i] *= u[:, j] * w
++    v = np.stack(((1 - 2*slope*u)*L**2, width*u*L**2), -1)
++    g = np.stack(((-2*slope*L**2 + 2*(1-2*slope*u)*L*dL)/width,
++                  L**2 + 2*u*L*dL), -1)
++    return v.reshape(len(t), 8), g.reshape(len(t), 8)
++
++
++def reference(points, op, width, offset, size, D, full):
++    """Check every stress column, even when the solved field is constant."""
++    grid = np.indices((11,)*3).reshape(3, -1).T * 0.1
++    nodes = np.indices((4,)*3).reshape(3, -1).T
++    extra = nodes[((nodes == 1) | (nodes == 2)).any(axis=1)] / 3
++    canonical = np.vstack((grid, extra))
++    if not np.array_equal(points, canonical):
++        raise ValueError("Unexpected sample positions or ordering")
++    t = (offset + canonical * size) / width
++    factors = [_line(x, w) for x, w in zip(t.T, width)]
++    n = 6 if full else 2
++    if op.shape != (1536, 1387*n) or not np.isfinite(op).all():
++        raise ValueError("Invalid stress operator")
++    actual = op.reshape(512, 3, 1387, n)
++    expected = np.zeros((512, 3, 1387, 2))
++    for axis in range(3):
++        a, b, c = [f[int(i == axis)] for i, f in enumerate(factors)]
++        grad = (a[:, :, None, None] * b[:, None, :, None] *
++                c[:, None, None, :]).reshape(1387, 512).T
++        expected[:, axis, :, 0] = grad * D[2, axis]
++        if axis:
++            expected[:, 3-axis, :, 1] = grad * D[4, 4]
++    for j, column in enumerate((2, 4) if full else (0, 1)):
++        if not np.allclose(actual[..., column], expected[..., j], atol=1e-5, rtol=1e-9):
++            raise ValueError("Incorrect stress sample or component in operator")
++    return expected.reshape(1536, -1)
++
++
++def verify_values(mesh, field, ids, ref, values):
++    """Gather by the original VTK corner and check each side before screening."""
++    if values.shape != (len(ids), 1387, 3) or not np.isfinite(values).all():
++        raise ValueError("Missing or invalid point or component")
++    origins = mesh.xyz[mesh.cells[ids, 0]]
++    starts = [6*np.searchsorted(axis, x) for axis, x in zip(mesh.axes, origins.T)]
++    i, j, k = (s[:, None] + np.arange(8) for s in starts)
++    local = field[i[:, :, None, None], j[:, None, :, None], k[:, None, None, :]]
++    stress = (local.reshape(len(ids), 1536) @ ref).reshape(len(ids), 1387, 2)
++    zz, yz = stress.transpose(2, 0, 1)
++    for j, expected in enumerate((np.maximum(zz, 0), np.maximum(-zz, 0), np.abs(yz))):
++        # Cross-check only. Original unrounded readings decide eligibility and failure.
++        if not np.allclose(values[..., j], expected, atol=1e-7, rtol=1e-9):
++            raise ValueError("Stress mismatch at a beam point or component")
+diff --git a/checkpoint_compatibility.json b/checkpoint_compatibility.json
+new file mode 100644
+--- /dev/null
++++ b/checkpoint_compatibility.json
+@@ -0,0 +1,13 @@
++{
++  "6c9c9a9b3a0156167a1833d1dac6aa591cb87f7b0b02023f24c17c3bbfa139a4": "3abfa854080259333b3270421c7956474ee5f99503677d12f733893bd293fddd",
++  "65a22c7bfef13e3e40609d2144670b6810949c6b0ab6728f6fb5acb37847a8ba": "2ccc3434603051843752ba901a1b8e2d4cf35f91a31ed78d9d18b0209adb9199",
++  "822869662050caabe54b9f38967cfaa087a37bd0e6d09d937e75750c5cc2cd84": "ec9931f821ec8bd23c0ed7a46e1aeeec64284e686cc52d85cd711e55da2c8009",
++  "43ddccbd75b1c4f394b21d7194df54fdb3a0651d9adaf167516846b5599a9e80": "59ed69548e5d2ff18ac0fe7cde00cec5c6ec68cd75952ea9ad31d76ca4c75db3",
++  "7d62bfbb076ec28af0ca17fee211b0ff459583463646c9c5ea5fe5d29e3f8d72": "ab33491cb6e7f80b3a28ad318ee32b1bbc9f8db21ad6fb781902aeb2ccb85ae0",
++  "0d61bdc1bf2b0f0934b58fea588ccea2c962f8604bd960f23d588568e71f6a65": "efacdfa6587a8b1f3e8d5f2a12daf770909a33b7a5b267b063cb017905213ef2",
++  "63e33aa79af2ddce924bfdb4c6714cd220bd25c75d1eb72bbda9aad18752003b": "c7cc65b182293f71abc52adaa29d1b8dfc286a19dc79b4babd8055844d325961",
++  "8dd9a5b0c8714ef482aace48783b5fbcfcec49fe105378dd32002c1a5477953c": "d31a817bfee5f764f3e276e033a8ffbc45c6ac0ace47977f2be6206205f22584",
++  "a3b9f34112ba1811219cc9bfd3d4adc3b44a26087d817d9ea6390e340a789709": "372caa56ce0972a2f9f4fc4620978422fa762179bed47f69780e6eb7e000cf73",
++  "3ada7f0a668976cb8a9f8009c0021f5284f472338884f02b2fe5235fbd7c036d": "f0a221cdd0db564500f31d7ca709300d452963661401b3f14dbb51d475aa7bae",
++  "75b368d23201b41de65fcd947744ee5dd5a7fef3225eba23c7f1e3a316503941": "8b55a6ab058afebc46c2df3feee18ad812e76dc7614d3b8298fcc75874b51a23"
++}
+diff --git a/pytest.ini b/pytest.ini
+new file mode 100644
+--- /dev/null
++++ b/pytest.ini
+@@ -0,0 +1,3 @@
++[pytest]
++# Keep Windows native DLL handles intact during Numba initialization.
++addopts = --capture=sys
+diff --git a/conftest.py b/conftest.py
+new file mode 100644
+--- /dev/null
++++ b/conftest.py
+@@ -0,0 +1,6 @@
++"""Each variant imports local modules with the same names. Isolate their tests."""
++import os
++
++os.environ.setdefault("NUMBA_NUM_THREADS", "4")
++os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
++collect_ignore = ["continuous", "spring_z0", "tapered", "redwood_1500"]
+diff --git a/test_release.py b/test_release.py
+new file mode 100644
+--- /dev/null
++++ b/test_release.py
+@@ -0,0 +1,43 @@
++from pathlib import Path
++import subprocess
++import sys
++
++import numpy as np
++import pytest
++import study_checks as checks
++from compare import POINTS, operator, D
++
++
++@pytest.mark.parametrize("variant", ["continuous", "spring_z0", "tapered", "redwood_1500"])
++def test_variant(variant):
++    result = subprocess.run(
++        [sys.executable, "-m", "pytest", "-q", "-s", "test_hex64.py"],
++        cwd=Path(__file__).parent / variant, capture_output=True, text=True,
++    )
++    assert result.returncode == 0, result.stdout + result.stderr
++
++
++@pytest.mark.parametrize("level", [1, 2, 3])
++def test_checkpoint_dependencies(tmp_path, level):
++    keep = {"D1.npz", "D2.npz", "D3.npz", "notes.csv"}
++    remove = {"study.json", "report.json"}
++    for i in (1, 2, 3):
++        (remove if level == i else keep).add(f"D{i}_tension_psi.png")
++    for i in (2, 3):
++        for suffix in (".npz", ".csv", "_shear.png", ".json", "_shear_average.csv"):
++            affected = level in (i-1, i) or (level == 1 and suffix in (".json", "_shear_average.csv"))
++            (remove if affected else keep).add(f"D{i-1}_D{i}" + suffix)
++    for name in keep | remove:
++        (tmp_path / name).touch()
++    checks.invalidate_checkpoint(tmp_path, level)
++    assert {p.name for p in tmp_path.iterdir()} == keep
++
++
++def test_wrong_component_and_duplicate_sample():
++    h = np.array([0.5, 0.125, 0.25])
++    op = operator(POINTS, h)
++    checks.reference(POINTS, op, h, np.zeros(3), h, D, False)
++    op[:, 1] = op[:, 3]
++    with pytest.raises(ValueError, match="operator"):
++        checks.reference(POINTS, op, h, np.zeros(3), h, D, False)
++    assert not checks.compatible("wrong model", "unknown")

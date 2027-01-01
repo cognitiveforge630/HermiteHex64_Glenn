@@ -1,0 +1,1429 @@
+diff --git a/compare.py b/compare.py
+--- a/compare.py
++++ b/compare.py
+@@ -40,9 +40,6 @@
+     eligible = np.maximum(a, b) >= FLOOR
+     delta = abs(b - a)
+     pct = np.divide(100 * delta, a, out=np.full(a.shape, np.inf), where=a > 0)
+-    # Accept the representable endpoints of the closed +/-2% interval.
+-    inside = (b >= a * (1 - LIMIT / 100)) & (b <= a * (1 + LIMIT / 100))
+-    pct[inside] = np.minimum(pct[inside], LIMIT)
+     pct[~eligible] = 0
+     return eligible, pct
+ 
+@@ -105,8 +102,11 @@
+     return d.hexdigest()
+ 
+ 
+-def compare(level):
+-    checks.invalidate_pair(RESULTS, level)
++def compare(level, output=None):
++    if output is None:
++        with checks.publication(RESULTS, [level]) as stage:
++            return compare(level, stage)
++
+     stamp = pair_stamp(level)
+     a, u = load(level - 1)
+     b, v = load(level)
+@@ -128,6 +128,7 @@
+     groups, index = np.unique(pattern, axis=0, return_inverse=True)
+     seen = np.zeros(len(ids), int)
+     worst = np.zeros((len(ids), 3))
++    extremes = np.zeros((2, len(ids), 3))
+     where = np.zeros_like(worst, dtype=int)
+     counts = np.zeros((2, len(ids), 3), dtype=np.int64)
+     masks = np.empty((len(ids), 3, (len(POINTS) + 7) // 8), np.uint8)
+@@ -150,12 +151,18 @@
+             )
+             checks.verify_values(a, u, p[ix], left_ref, old)
+             checks.verify_values(b, v, ids[ix], right_ref, new)
++            checks.resolve_thresholds(
++                old, new, lambda: local(a, u, p[ix]), lambda: local(b, v, ids[ix]),
++                h, k, d, POINTS, D)
+             eligible, pct = screen(old, new)
+             failed = pct > LIMIT
+             counts[0, ix] = eligible.sum(axis=1)
+             counts[1, ix] = failed.sum(axis=1)
+             worst[ix] = pct.max(axis=1)
+             where[ix] = pct.argmax(axis=1)
++            for side, values in enumerate((old, new)):
++                extremes[side, ix] = np.take_along_axis(
++                    values, where[ix, None, :], axis=1)[:, 0, :]
+             masks[ix] = np.packbits(failed.transpose(0, 2, 1), axis=2)
+             np.add.at(seen, ix, 1)
+             np.add.at(parent_visits, p[ix], 1)
+@@ -170,7 +177,7 @@
+         and (counts[1] <= counts[0]).all(),
+         "Inconsistent point failure counts",
+     )
+-    prefix = RESULTS / f"D{level - 1}_D{level}"
++    prefix = output / f"D{level - 1}_D{level}"
+     bad = np.any(worst > LIMIT, axis=1)
+     np.savetxt(
+         prefix.with_suffix(".csv"),
+@@ -196,17 +203,9 @@
+         value = worst[i, j]
+         coordinate = b.lo[ids[i]] + b.h[ids[i]] * POINTS[where[i, j]]
+ 
+-        def at_point(m, jets, cell):
+-            t = (coordinate - m.lo[cell]) / m.h[cell]
+-            return float(
+-                components(
+-                    local(m, jets, [cell]).ravel() @ operator(t[None, :], m.h[cell])
+-                )[j]
+-            )
+-
+         report[name] = dict(
+-            coarse_psi=at_point(a, u, p[i]),
+-            fine_psi=at_point(b, v, ids[i]),
++            coarse_psi=float(extremes[0, i, j]),
++            fine_psi=float(extremes[1, i, j]),
+             passed=not counts[1, :, j].any(),
+             below_floor=int(len(ids) * len(POINTS) - counts[0, :, j].sum()),
+             eligible=int(counts[0, :, j].sum()),
+@@ -228,7 +227,7 @@
+     )
+     report["sha256"] = {ext: checks.file_hash(prefix.with_suffix(ext))
+                         for ext in (".npz", ".csv")}
+-    checks.validate_pair(RESULTS, level, report, b, pair_stamp(level), POINTS, None)
++    checks.validate_pair(output, level, report, b, pair_stamp(level), POINTS, None)
+     print(json.dumps(report, indent=2), flush=True)
+     return report
+ 
+@@ -242,15 +241,18 @@
+         help="Only compare this fine level with its predecessor",
+     )
+     args = parser.parse_args()
+-    (RESULTS / "report.json").unlink(missing_ok=True)
+-    with threadpool_limits(2):
+-        reports = [compare(i) for i in ([args.pair] if args.pair else (2, 3))]
++    levels = [args.pair] if args.pair else [2, 3]
++    with checks.publication(RESULTS, levels) as output, threadpool_limits(2):
++        reports = [compare(i, output) for i in levels]
++        if not args.pair:
++            from mesh import read
++            for i, r in enumerate(reports, 2):
++                checks.validate_pair(output, i, r, read(i), pair_stamp(i), POINTS, None)
++            status = "PASS" if all(r["passed"] for r in reports) else "FAIL"
++            (output / "report.json").write_text(
++                json.dumps(dict(status=status, pairs=reports), indent=2)
++            )
++        require(all(r["stamp"] == pair_stamp(i) for i, r in zip(levels, reports)),
++                "Inputs changed before publication")
+     if not args.pair:
+-        from mesh import read
+-        decisions = [checks.validate_pair(RESULTS, i, r, read(i), pair_stamp(i), POINTS, None)
+-                     for i, r in enumerate(reports, 2)]
+-        status = "PASS" if all(decisions) else "FAIL"
+-        (RESULTS / "report.json").write_text(
+-            json.dumps(dict(status=status, pairs=reports), indent=2)
+-        )
+         print("Three-level project screen", status)
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -13,7 +13,9 @@
+ 
+ The first command only validates the three meshes and prints sizes. The root tests run all four subfolder suites in isolated Python processes as well as the baseline tests. They use synthetic fields and tagged mesh inputs. Keep the study subfolders together with study_checks.py and checkpoint_compatibility.json.
+ 
+-Each comparison checks the original stress operators against an independent Hermite basis built from Lagrange products. It checks every batch on both element sides and counts visits to each fine cell and coarse parent. The cross-check adds comparison time. Original readings determine eligibility and convergence.
++Each comparison checks the original stress operators against an independent Hermite basis built from Lagrange products. It checks every batch on both element sides and counts visits to each fine cell and coarse parent. The cross-check adds comparison time. Near 3 psi or 2%, comparisons re-evaluate the affected component at the original physical point. Exact affine nodal data use their stored constant gradients. Other fields use rational Hermite interpolation at the intended tenths and thirds, then convert stress back to float64. The recheck window only selects work. Both cutoffs remain strict and reported percentages are uncapped.
++
++Comparison commands stage their evidence in the same output directory and validate it before replacing files. A failed computation leaves previous files untouched. A publication error triggers rollback. Avoid running simultaneous writers in one output directory. A sudden process termination during replacement may leave a .compare-*-rollback directory with prior evidence.
+ 
+ ## Checkpoint and report integrity
+ 
+diff --git a/study_checks.py b/study_checks.py
+--- a/study_checks.py
++++ b/study_checks.py
+@@ -1,5 +1,10 @@
+ """Shared checks for the five independently launched Hex64 studies."""
+ 
++from contextlib import contextmanager
++from fractions import Fraction
++from functools import lru_cache
++from tempfile import TemporaryDirectory
++import shutil
+ from pathlib import Path
+ import json
+ from hashlib import sha256
+@@ -64,14 +69,18 @@
+             raise ValueError("Unverified legacy state")
+ 
+ 
+-def invalidate_pair(root, level):
++def pair_names(level):
+     pair = f"D{level-1}_D{level}"
+     names = ["study.json", "report.json", pair + ".json", pair + ".npz",
+              pair + ".csv", pair + "_shear_average.csv"]
+     names.extend(f"{pair}_{field}.png" for field in ("tension", "compression", "shear"))
+     if level == 2:
+         names.append("before_after.csv")
+-    for name in names:
++    return names
++
++
++def invalidate_pair(root, level):
++    for name in pair_names(level):
+         (root / name).unlink(missing_ok=True)
+ 
+ 
+@@ -166,74 +175,193 @@
+         # Cross-check only. Original unrounded readings decide eligibility and failure.
+         if not np.allclose(values[..., j], expected, atol=1e-7, rtol=1e-9):
+             raise ValueError("Stress mismatch at a beam point or component")
+-
+-
+-def file_hash(path):
+-    with path.open("rb") as stream:
+-        h = sha256()
+-        for block in iter(lambda: stream.read(1024 * 1024), b""):
+-            h.update(block)
+-        return h.hexdigest()
+-
+-
+-def validate_pair(root, level, report, mesh, stamp, points, references=None):
+-    """Reconcile both saved evidence files before granting a pair decision."""
+-    def check(ok):
+-        if not ok:
+-            raise ValueError(f"Inconsistent or incomplete D{level-1}/D{level} evidence")
+-
+-    prefix = root / f"D{level-1}_D{level}"
+-    check(report["pair"] == prefix.name and report["stamp"] == stamp)
+-    for ext in (".csv", ".npz"):
+-        path = prefix.with_suffix(ext)
+-        check(path.is_file() and report["sha256"][ext] == file_hash(path))
+-    ids = np.flatnonzero(mesh.beam)
+-    n = len(ids)
+-    total = n * 1387
+-    check(n > 0 and report["beam_cells"] == n and report["samples_per_component"] == total
+-          and report["beam_nodes"] == len(np.unique(mesh.cells[ids]))
+-          and report["limit_pct"] == 2 and report["floor_psi"] == 3)
+-    with np.load(prefix.with_suffix(".npz")) as data:
+-        check(data["stamp"].item() == stamp and np.array_equal(data["ids"], ids))
+-        snapshot = json.loads(data["summary"].item())
+-        check(all(report[k] == value for k, value in snapshot.items()))
+-        counts, worst, where = data["counts"], data["worst"], data["where"]
+-        bits = data["failed_bits"]
+-        check(counts.shape == (2, n, 3) and counts.dtype.kind in "iu"
+-              and bits.shape == (n, 3, 174) and bits.dtype == np.uint8
+-              and worst.shape == where.shape == (n, 3) and where.dtype.kind in "iu"
+-              and (where >= 0).all() and (where < 1387).all() and (worst >= 0).all()
+-              and (counts >= 0).all() and (counts[1] <= counts[0]).all()
+-              and (counts[0] <= 1387).all() and not (bits[..., -1] & 31).any()
+-              and np.array_equal(worst > 2, counts[1] > 0))
+-        for start in range(0, n, 4096):
+-            batch = slice(start, start+4096)
+-            check(np.array_equal(np.bitwise_count(bits[batch]).sum(2), counts[1, batch]))
+-        bad = (worst > 2).any(axis=1)
+-        check(report["failed_cells"] == int(bad.sum()) and report["passed"] is (not bad.any()))
+-        for j, name in enumerate(("tension", "compression", "shear")):
+-            item = report[name]
+-            eligible, failed = map(int, counts[:, :, j].sum(axis=1))
+-            i = worst[:, j].argmax()
+-            value = worst[i, j]
+-            xyz = mesh.lo[ids[i]] + mesh.h[ids[i]] * points[where[i, j]]
+-            check(item["eligible"] == eligible and item["below_floor"] == total - eligible
+-                  and item["failed"] == failed and item["passed"] is (failed == 0)
+-                  and item["failed_cells"] == int((worst[:, j] > 2).sum())
+-                  and item["max_pct"] == (float(value) if np.isfinite(value) else "infinite")
+-                  and item["element"] == ids[i] and np.array_equal(item["xyz"], xyz))
+-
+-    with prefix.with_suffix(".csv").open() as stream:
+-        check(stream.readline().strip() == "element_id,tension_pct,compression_pct,shear_pct")
+-        for i in np.flatnonzero(bad):
+-            check(stream.readline().strip() == "%d,%.12g,%.12g,%.12g" % (ids[i], *worst[i]))
+-        check(not stream.read())
+-    if references is not None:
+-        rows = report["sampled_psi"]
+-        check(report["references_psi"] == references and len(rows) == 2)
+-        for row in rows:
+-            check(set(row) == set(references) | {"tension_transverse_unrated"}
+-                  and all(np.isfinite(x) and x >= 0 for x in row.values()))
+-        within = all(row[k] <= limit for row in rows for k, limit in references.items())
+-        check(report["within_references"] is within)
++
++
++def file_hash(path):
++    with path.open("rb") as stream:
++        h = sha256()
++        for block in iter(lambda: stream.read(1024 * 1024), b""):
++            h.update(block)
++        return h.hexdigest()
++
++
++def validate_pair(root, level, report, mesh, stamp, points, references=None):
++    """Reconcile both saved evidence files before granting a pair decision."""
++    def check(ok):
++        if not ok:
++            raise ValueError(f"Inconsistent or incomplete D{level-1}/D{level} evidence")
++
++    prefix = root / f"D{level-1}_D{level}"
++    check(report["pair"] == prefix.name and report["stamp"] == stamp)
++    for ext in (".csv", ".npz"):
++        path = prefix.with_suffix(ext)
++        check(path.is_file() and report["sha256"][ext] == file_hash(path))
++    ids = np.flatnonzero(mesh.beam)
++    n = len(ids)
++    total = n * 1387
++    check(n > 0 and report["beam_cells"] == n and report["samples_per_component"] == total
++          and report["beam_nodes"] == len(np.unique(mesh.cells[ids]))
++          and report["limit_pct"] == 2 and report["floor_psi"] == 3)
++    with np.load(prefix.with_suffix(".npz")) as data:
++        check(data["stamp"].item() == stamp and np.array_equal(data["ids"], ids))
++        snapshot = json.loads(data["summary"].item())
++        check(all(report[k] == value for k, value in snapshot.items()))
++        counts, worst, where = data["counts"], data["worst"], data["where"]
++        bits = data["failed_bits"]
++        check(counts.shape == (2, n, 3) and counts.dtype.kind in "iu"
++              and bits.shape == (n, 3, 174) and bits.dtype == np.uint8
++              and worst.shape == where.shape == (n, 3) and where.dtype.kind in "iu"
++              and (where >= 0).all() and (where < 1387).all() and (worst >= 0).all()
++              and (counts >= 0).all() and (counts[1] <= counts[0]).all()
++              and (counts[0] <= 1387).all() and not (bits[..., -1] & 31).any()
++              and np.array_equal(worst > 2, counts[1] > 0))
++        for start in range(0, n, 4096):
++            batch = slice(start, start+4096)
++            check(np.array_equal(np.bitwise_count(bits[batch]).sum(2), counts[1, batch]))
++        bad = (worst > 2).any(axis=1)
++        check(report["failed_cells"] == int(bad.sum()) and report["passed"] is (not bad.any()))
++        for j, name in enumerate(("tension", "compression", "shear")):
++            item = report[name]
++            eligible, failed = map(int, counts[:, :, j].sum(axis=1))
++            i = worst[:, j].argmax()
++            value = worst[i, j]
++            xyz = mesh.lo[ids[i]] + mesh.h[ids[i]] * points[where[i, j]]
++            check(item["eligible"] == eligible and item["below_floor"] == total - eligible
++                  and item["failed"] == failed and item["passed"] is (failed == 0)
++                  and item["failed_cells"] == int((worst[:, j] > 2).sum())
++                  and item["max_pct"] == (float(value) if np.isfinite(value) else "infinite")
++                  and item["element"] == ids[i] and np.array_equal(item["xyz"], xyz))
++
++    with prefix.with_suffix(".csv").open() as stream:
++        check(stream.readline().strip() == "element_id,tension_pct,compression_pct,shear_pct")
++        for i in np.flatnonzero(bad):
++            check(stream.readline().strip() == "%d,%.12g,%.12g,%.12g" % (ids[i], *worst[i]))
++        check(not stream.read())
++    if references is not None:
++        rows = report["sampled_psi"]
++        check(report["references_psi"] == references and len(rows) == 2)
++        for row in rows:
++            check(set(row) == set(references) | {"tension_transverse_unrated"}
++                  and all(np.isfinite(x) and x >= 0 for x in row.values()))
++        within = all(row[k] <= limit for row in rows for k, limit in references.items())
++        check(report["within_references"] is within)
+     return not bad.any()
++
++
++@contextmanager
++def publication(root, levels):
++    """Stage on the same volume. Restore all previous artifacts on commit error."""
++    with TemporaryDirectory(dir=root, prefix=".compare-") as tmp:
++        stage = Path(tmp)
++        yield stage
++        ready = sorted(stage.iterdir(), key=lambda p: p.name in ("report.json", "study.json"))
++        names = set()
++        for level in levels:
++            names.update(pair_names(level))
++        names.update(p.name for p in ready)
++        # Keep the backup outside the temporary tree if rollback itself fails.
++        backup = root / (stage.name + "-rollback")
++        backup.mkdir()
++        moved, installed = [], []
++        try:
++            for name in sorted(names):
++                path = root / name
++                if path.exists():
++                    path.replace(backup / name)
++                    moved.append(name)
++            for src in ready:
++                src.replace(root / src.name)
++                installed.append(src.name)
++        except BaseException:
++            for name in reversed(installed):
++                (root / name).unlink(missing_ok=True)
++            for name in moved:
++                (backup / name).replace(root / name)
++            backup.rmdir()
++            raise
++        shutil.rmtree(backup)
++
++
++@lru_cache(maxsize=512)
++def _exact_line(t, width):
++    """Rational cubic Lagrange products give degree-seven Hermite functions."""
++    v, g = [], []
++    nodes = [Fraction(i, 3) for i in range(4)]
++    for x in nodes:
++        L, derivative, slope = 1, 0, 0
++        for y in nodes:
++            if y != x:
++                derivative = (L + derivative*(t-y))/(x-y)
++                L *= (t-y)/(x-y)
++                slope += 1/(x-y)
++        u = t-x
++        v.extend(((1-2*slope*u)*L*L, width*u*L*L))
++        g.extend((2*L*((1-2*slope*u)*derivative-slope*L)/width,
++                  L*L+2*u*L*derivative))
++    return v, g
++
++
++def _affine_gradient(jets, width):
++    """Use the stored gradient only for exactly reproducible affine nodal data."""
++    grad = np.stack([jets[1,0,0], jets[0,1,0], jets[0,0,1]])
++    for axis in range(3):
++        idx = tuple(slice(int(axis == j), None, 2) for j in range(3))
++        if not np.all(jets[idx] == grad[axis]):
++            return None
++    if any(jets[i::2,j::2,k::2].any() for i,j,k in ((1,1,0),(1,0,1),(0,1,1),(1,1,1))):
++        return None
++    xyz = np.indices((4,4,4)).transpose(1,2,3,0)/3 * width
++    if np.array_equal(jets[::2,::2,::2], jets[0,0,0] + xyz @ grad):
++        return grad
++    return None
++
++
++def _precise_qoi(jets, width, offset, size, point, D, affine):
++    if affine is not None:
++        zz = D[2,:3] @ np.diag(affine)
++        yz = D[4,4] * (affine[1,2] + affine[2,1])
++    else:
++        # Grid coordinates are tenths or thirds, not their binary approximations.
++        lines = []
++        for h, d, k, t in zip(width, offset, size, point):
++            x = (Fraction(float(d)) + Fraction(float(k))*Fraction(float(t)).limit_denominator(10))
++            w = Fraction(float(h))
++            lines.append(_exact_line(x/w, w))
++        def derivative(axis, component):
++            result = Fraction(0)
++            x, y, z = [line[int(i == axis)] for i, line in enumerate(lines)]
++            for i, a in enumerate(x):
++                if not a:
++                    continue
++                for j, b in enumerate(y):
++                    if b:
++                        result += a*b*sum(c*Fraction(float(jets[i,j,l,component]))
++                                          for l,c in enumerate(z) if c)
++            return result
++        zz = float(sum(Fraction(float(D[2,i]))*derivative(i,i) for i in range(3)))
++        yz = float(Fraction(float(D[4,4]))*(derivative(1,2)+derivative(2,1)))
++    return max(zz, 0.), max(-zz, 0.), abs(yz)
++
++
++def resolve_thresholds(old, new, coarse, fine, h, k, d, points, D):
++    """Re-evaluate borderline points. The trigger never changes the acceptance limits."""
++    peak = np.maximum(old, new)
++    guard = 1e-7 + 1e-9*peak
++    near = (abs(peak-3.) <= guard) | ((peak >= 3.) &
++            (abs(abs(new-old)-.02*old) <= 3*guard))
++    rows, samples = np.nonzero(near.any(axis=2))
++    if not len(rows):
++        return 0
++    for values, gather, width, offset in ((old, coarse, h, d), (new, fine, k, np.zeros(3))):
++        jets = gather().reshape(-1,8,8,8,3)
++        for row in np.unique(rows):
++            affine = _affine_gradient(jets[row], width)
++            selected = samples[rows == row]
++            if affine is not None:
++                exact = _precise_qoi(jets[row], width, offset, k, points[selected[0]], D, affine)
++                values[row, selected] = np.where(near[row, selected], exact, values[row, selected])
++            else:
++                for sample in selected:
++                    exact = _precise_qoi(jets[row], width, offset, k, points[sample], D, None)
++                    values[row, sample] = np.where(near[row, sample], exact, values[row, sample])
++    return len(rows)
+diff --git a/continuous/compare.py b/continuous/compare.py
+--- a/continuous/compare.py
++++ b/continuous/compare.py
+@@ -40,9 +40,6 @@
+     eligible = np.maximum(a, b) >= FLOOR
+     delta = abs(b - a)
+     pct = np.divide(100 * delta, a, out=np.full(a.shape, np.inf), where=a > 0)
+-    # Accept the representable endpoints of the closed +/-2% interval.
+-    inside = (b >= a * (1 - LIMIT / 100)) & (b <= a * (1 + LIMIT / 100))
+-    pct[inside] = np.minimum(pct[inside], LIMIT)
+     pct[~eligible] = 0
+     return eligible, pct
+ 
+@@ -105,8 +102,11 @@
+     return d.hexdigest()
+ 
+ 
+-def compare(level):
+-    checks.invalidate_pair(RESULTS, level)
++def compare(level, output=None):
++    if output is None:
++        with checks.publication(RESULTS, [level]) as stage:
++            return compare(level, stage)
++
+     stamp = pair_stamp(level)
+     a, u = load(level - 1)
+     b, v = load(level)
+@@ -128,6 +128,7 @@
+     groups, index = np.unique(pattern, axis=0, return_inverse=True)
+     seen = np.zeros(len(ids), int)
+     worst = np.zeros((len(ids), 3))
++    extremes = np.zeros((2, len(ids), 3))
+     where = np.zeros_like(worst, dtype=int)
+     counts = np.zeros((2, len(ids), 3), dtype=np.int64)
+     masks = np.empty((len(ids), 3, (len(POINTS) + 7) // 8), np.uint8)
+@@ -150,12 +151,18 @@
+             )
+             checks.verify_values(a, u, p[ix], left_ref, old)
+             checks.verify_values(b, v, ids[ix], right_ref, new)
++            checks.resolve_thresholds(
++                old, new, lambda: local(a, u, p[ix]), lambda: local(b, v, ids[ix]),
++                h, k, d, POINTS, D)
+             eligible, pct = screen(old, new)
+             failed = pct > LIMIT
+             counts[0, ix] = eligible.sum(axis=1)
+             counts[1, ix] = failed.sum(axis=1)
+             worst[ix] = pct.max(axis=1)
+             where[ix] = pct.argmax(axis=1)
++            for side, values in enumerate((old, new)):
++                extremes[side, ix] = np.take_along_axis(
++                    values, where[ix, None, :], axis=1)[:, 0, :]
+             masks[ix] = np.packbits(failed.transpose(0, 2, 1), axis=2)
+             np.add.at(seen, ix, 1)
+             np.add.at(parent_visits, p[ix], 1)
+@@ -170,7 +177,7 @@
+         and (counts[1] <= counts[0]).all(),
+         "Inconsistent point failure counts",
+     )
+-    prefix = RESULTS / f"D{level - 1}_D{level}"
++    prefix = output / f"D{level - 1}_D{level}"
+     bad = np.any(worst > LIMIT, axis=1)
+     np.savetxt(
+         prefix.with_suffix(".csv"),
+@@ -196,17 +203,9 @@
+         value = worst[i, j]
+         coordinate = b.lo[ids[i]] + b.h[ids[i]] * POINTS[where[i, j]]
+ 
+-        def at_point(m, jets, cell):
+-            t = (coordinate - m.lo[cell]) / m.h[cell]
+-            return float(
+-                components(
+-                    local(m, jets, [cell]).ravel() @ operator(t[None, :], m.h[cell])
+-                )[j]
+-            )
+-
+         report[name] = dict(
+-            coarse_psi=at_point(a, u, p[i]),
+-            fine_psi=at_point(b, v, ids[i]),
++            coarse_psi=float(extremes[0, i, j]),
++            fine_psi=float(extremes[1, i, j]),
+             passed=not counts[1, :, j].any(),
+             below_floor=int(len(ids) * len(POINTS) - counts[0, :, j].sum()),
+             eligible=int(counts[0, :, j].sum()),
+@@ -228,7 +227,7 @@
+     )
+     report["sha256"] = {ext: checks.file_hash(prefix.with_suffix(ext))
+                         for ext in (".npz", ".csv")}
+-    checks.validate_pair(RESULTS, level, report, b, pair_stamp(level), POINTS, None)
++    checks.validate_pair(output, level, report, b, pair_stamp(level), POINTS, None)
+     print(json.dumps(report, indent=2), flush=True)
+     return report
+ 
+@@ -242,15 +241,18 @@
+         help="Only compare this fine level with its predecessor",
+     )
+     args = parser.parse_args()
+-    (RESULTS / "report.json").unlink(missing_ok=True)
+-    with threadpool_limits(2):
+-        reports = [compare(i) for i in ([args.pair] if args.pair else (2, 3))]
++    levels = [args.pair] if args.pair else [2, 3]
++    with checks.publication(RESULTS, levels) as output, threadpool_limits(2):
++        reports = [compare(i, output) for i in levels]
++        if not args.pair:
++            from mesh import read
++            for i, r in enumerate(reports, 2):
++                checks.validate_pair(output, i, r, read(i), pair_stamp(i), POINTS, None)
++            status = "PASS" if all(r["passed"] for r in reports) else "FAIL"
++            (output / "report.json").write_text(
++                json.dumps(dict(status=status, pairs=reports), indent=2)
++            )
++        require(all(r["stamp"] == pair_stamp(i) for i, r in zip(levels, reports)),
++                "Inputs changed before publication")
+     if not args.pair:
+-        from mesh import read
+-        decisions = [checks.validate_pair(RESULTS, i, r, read(i), pair_stamp(i), POINTS, None)
+-                     for i, r in enumerate(reports, 2)]
+-        status = "PASS" if all(decisions) else "FAIL"
+-        (RESULTS / "report.json").write_text(
+-            json.dumps(dict(status=status, pairs=reports), indent=2)
+-        )
+         print("Three-level project screen", status)
+diff --git a/spring_z0/compare.py b/spring_z0/compare.py
+--- a/spring_z0/compare.py
++++ b/spring_z0/compare.py
+@@ -40,9 +40,6 @@
+     eligible = np.maximum(a, b) >= FLOOR
+     delta = abs(b - a)
+     pct = np.divide(100 * delta, a, out=np.full(a.shape, np.inf), where=a > 0)
+-    # Accept the representable endpoints of the closed +/-2% interval.
+-    inside = (b >= a * (1 - LIMIT / 100)) & (b <= a * (1 + LIMIT / 100))
+-    pct[inside] = np.minimum(pct[inside], LIMIT)
+     pct[~eligible] = 0
+     return eligible, pct
+ 
+@@ -105,8 +102,11 @@
+     return d.hexdigest()
+ 
+ 
+-def compare(level):
+-    checks.invalidate_pair(RESULTS, level)
++def compare(level, output=None):
++    if output is None:
++        with checks.publication(RESULTS, [level]) as stage:
++            return compare(level, stage)
++
+     stamp = pair_stamp(level)
+     a, u = load(level - 1)
+     b, v = load(level)
+@@ -128,6 +128,7 @@
+     groups, index = np.unique(pattern, axis=0, return_inverse=True)
+     seen = np.zeros(len(ids), int)
+     worst = np.zeros((len(ids), 3))
++    extremes = np.zeros((2, len(ids), 3))
+     where = np.zeros_like(worst, dtype=int)
+     counts = np.zeros((2, len(ids), 3), dtype=np.int64)
+     masks = np.empty((len(ids), 3, (len(POINTS) + 7) // 8), np.uint8)
+@@ -150,12 +151,18 @@
+             )
+             checks.verify_values(a, u, p[ix], left_ref, old)
+             checks.verify_values(b, v, ids[ix], right_ref, new)
++            checks.resolve_thresholds(
++                old, new, lambda: local(a, u, p[ix]), lambda: local(b, v, ids[ix]),
++                h, k, d, POINTS, D)
+             eligible, pct = screen(old, new)
+             failed = pct > LIMIT
+             counts[0, ix] = eligible.sum(axis=1)
+             counts[1, ix] = failed.sum(axis=1)
+             worst[ix] = pct.max(axis=1)
+             where[ix] = pct.argmax(axis=1)
++            for side, values in enumerate((old, new)):
++                extremes[side, ix] = np.take_along_axis(
++                    values, where[ix, None, :], axis=1)[:, 0, :]
+             masks[ix] = np.packbits(failed.transpose(0, 2, 1), axis=2)
+             np.add.at(seen, ix, 1)
+             np.add.at(parent_visits, p[ix], 1)
+@@ -170,7 +177,7 @@
+         and (counts[1] <= counts[0]).all(),
+         "Inconsistent point failure counts",
+     )
+-    prefix = RESULTS / f"D{level - 1}_D{level}"
++    prefix = output / f"D{level - 1}_D{level}"
+     bad = np.any(worst > LIMIT, axis=1)
+     np.savetxt(
+         prefix.with_suffix(".csv"),
+@@ -196,17 +203,9 @@
+         value = worst[i, j]
+         coordinate = b.lo[ids[i]] + b.h[ids[i]] * POINTS[where[i, j]]
+ 
+-        def at_point(m, jets, cell):
+-            t = (coordinate - m.lo[cell]) / m.h[cell]
+-            return float(
+-                components(
+-                    local(m, jets, [cell]).ravel() @ operator(t[None, :], m.h[cell])
+-                )[j]
+-            )
+-
+         report[name] = dict(
+-            coarse_psi=at_point(a, u, p[i]),
+-            fine_psi=at_point(b, v, ids[i]),
++            coarse_psi=float(extremes[0, i, j]),
++            fine_psi=float(extremes[1, i, j]),
+             passed=not counts[1, :, j].any(),
+             below_floor=int(len(ids) * len(POINTS) - counts[0, :, j].sum()),
+             eligible=int(counts[0, :, j].sum()),
+@@ -228,7 +227,7 @@
+     )
+     report["sha256"] = {ext: checks.file_hash(prefix.with_suffix(ext))
+                         for ext in (".npz", ".csv")}
+-    checks.validate_pair(RESULTS, level, report, b, pair_stamp(level), POINTS, None)
++    checks.validate_pair(output, level, report, b, pair_stamp(level), POINTS, None)
+     print(json.dumps(report, indent=2), flush=True)
+     return report
+ 
+@@ -242,15 +241,18 @@
+         help="Only compare this fine level with its predecessor",
+     )
+     args = parser.parse_args()
+-    (RESULTS / "report.json").unlink(missing_ok=True)
+-    with threadpool_limits(2):
+-        reports = [compare(i) for i in ([args.pair] if args.pair else (2, 3))]
++    levels = [args.pair] if args.pair else [2, 3]
++    with checks.publication(RESULTS, levels) as output, threadpool_limits(2):
++        reports = [compare(i, output) for i in levels]
++        if not args.pair:
++            from mesh import read
++            for i, r in enumerate(reports, 2):
++                checks.validate_pair(output, i, r, read(i), pair_stamp(i), POINTS, None)
++            status = "PASS" if all(r["passed"] for r in reports) else "FAIL"
++            (output / "report.json").write_text(
++                json.dumps(dict(status=status, pairs=reports), indent=2)
++            )
++        require(all(r["stamp"] == pair_stamp(i) for i, r in zip(levels, reports)),
++                "Inputs changed before publication")
+     if not args.pair:
+-        from mesh import read
+-        decisions = [checks.validate_pair(RESULTS, i, r, read(i), pair_stamp(i), POINTS, None)
+-                     for i, r in enumerate(reports, 2)]
+-        status = "PASS" if all(decisions) else "FAIL"
+-        (RESULTS / "report.json").write_text(
+-            json.dumps(dict(status=status, pairs=reports), indent=2)
+-        )
+         print("Three-level project screen", status)
+diff --git a/tapered/compare.py b/tapered/compare.py
+--- a/tapered/compare.py
++++ b/tapered/compare.py
+@@ -41,9 +41,6 @@
+     eligible = np.maximum(a, b) >= FLOOR
+     delta = abs(b - a)
+     pct = np.divide(100 * delta, a, out=np.full(a.shape, np.inf), where=a > 0)
+-    # Accept the representable endpoints of the closed +/-2% interval.
+-    inside = (b >= a * (1 - LIMIT / 100)) & (b <= a * (1 + LIMIT / 100))
+-    pct[inside] = np.minimum(pct[inside], LIMIT)
+     pct[~eligible] = 0
+     return eligible, pct
+ 
+@@ -106,8 +103,11 @@
+     return d.hexdigest()
+ 
+ 
+-def compare(level):
+-    checks.invalidate_pair(RESULTS, level)
++def compare(level, output=None):
++    if output is None:
++        with checks.publication(RESULTS, [level]) as stage:
++            return compare(level, stage)
++
+     stamp = pair_stamp(level)
+     a, u = load(level - 1)
+     b, v = load(level)
+@@ -129,6 +129,7 @@
+     groups, index = np.unique(pattern, axis=0, return_inverse=True)
+     seen = np.zeros(len(ids), int)
+     worst = np.zeros((len(ids), 3))
++    extremes = np.zeros((2, len(ids), 3))
+     where = np.zeros_like(worst, dtype=int)
+     counts = np.zeros((2, len(ids), 3), dtype=np.int64)
+     masks = np.empty((len(ids), 3, (len(POINTS) + 7) // 8), np.uint8)
+@@ -151,12 +152,18 @@
+             )
+             checks.verify_values(a, u, p[ix], left_ref, old)
+             checks.verify_values(b, v, ids[ix], right_ref, new)
++            checks.resolve_thresholds(
++                old, new, lambda: local(a, u, p[ix]), lambda: local(b, v, ids[ix]),
++                h, k, d, POINTS, D)
+             eligible, pct = screen(old, new)
+             failed = pct > LIMIT
+             counts[0, ix] = eligible.sum(axis=1)
+             counts[1, ix] = failed.sum(axis=1)
+             worst[ix] = pct.max(axis=1)
+             where[ix] = pct.argmax(axis=1)
++            for side, values in enumerate((old, new)):
++                extremes[side, ix] = np.take_along_axis(
++                    values, where[ix, None, :], axis=1)[:, 0, :]
+             masks[ix] = np.packbits(failed.transpose(0, 2, 1), axis=2)
+             np.add.at(seen, ix, 1)
+             np.add.at(parent_visits, p[ix], 1)
+@@ -171,7 +178,7 @@
+         and (counts[1] <= counts[0]).all(),
+         "Inconsistent point failure counts",
+     )
+-    prefix = RESULTS / f"D{level - 1}_D{level}"
++    prefix = output / f"D{level - 1}_D{level}"
+     bad = np.any(worst > LIMIT, axis=1)
+     np.savetxt(
+         prefix.with_suffix(".csv"),
+@@ -197,17 +204,9 @@
+         value = worst[i, j]
+         coordinate = b.lo[ids[i]] + b.h[ids[i]] * POINTS[where[i, j]]
+ 
+-        def at_point(m, jets, cell):
+-            t = (coordinate - m.lo[cell]) / m.h[cell]
+-            return float(
+-                components(
+-                    local(m, jets, [cell]).ravel() @ operator(t[None, :], m.h[cell])
+-                )[j]
+-            )
+-
+         report[name] = dict(
+-            coarse_psi=at_point(a, u, p[i]),
+-            fine_psi=at_point(b, v, ids[i]),
++            coarse_psi=float(extremes[0, i, j]),
++            fine_psi=float(extremes[1, i, j]),
+             passed=not counts[1, :, j].any(),
+             below_floor=int(len(ids) * len(POINTS) - counts[0, :, j].sum()),
+             eligible=int(counts[0, :, j].sum()),
+@@ -229,7 +228,7 @@
+     )
+     report["sha256"] = {ext: checks.file_hash(prefix.with_suffix(ext))
+                         for ext in (".npz", ".csv")}
+-    checks.validate_pair(RESULTS, level, report, b, pair_stamp(level), POINTS, None)
++    checks.validate_pair(output, level, report, b, pair_stamp(level), POINTS, None)
+     print(json.dumps(report, indent=2), flush=True)
+     return report
+ 
+@@ -243,15 +242,18 @@
+         help="Only compare this fine level with its predecessor",
+     )
+     args = parser.parse_args()
+-    (RESULTS / "report.json").unlink(missing_ok=True)
+-    with threadpool_limits(2):
+-        reports = [compare(i) for i in ([args.pair] if args.pair else (2, 3))]
++    levels = [args.pair] if args.pair else [2, 3]
++    with checks.publication(RESULTS, levels) as output, threadpool_limits(2):
++        reports = [compare(i, output) for i in levels]
++        if not args.pair:
++            from mesh import read
++            for i, r in enumerate(reports, 2):
++                checks.validate_pair(output, i, r, read(i), pair_stamp(i), POINTS, None)
++            status = "PASS" if all(r["passed"] for r in reports) else "FAIL"
++            (output / "report.json").write_text(
++                json.dumps(dict(status=status, pairs=reports), indent=2)
++            )
++        require(all(r["stamp"] == pair_stamp(i) for i, r in zip(levels, reports)),
++                "Inputs changed before publication")
+     if not args.pair:
+-        from mesh import read
+-        decisions = [checks.validate_pair(RESULTS, i, r, read(i), pair_stamp(i), POINTS, None)
+-                     for i, r in enumerate(reports, 2)]
+-        status = "PASS" if all(decisions) else "FAIL"
+-        (RESULTS / "report.json").write_text(
+-            json.dumps(dict(status=status, pairs=reports), indent=2)
+-        )
+         print("Three-level project screen", status)
+diff --git a/redwood_1500/audit_round3.py b/redwood_1500/audit_round3.py
+--- a/redwood_1500/audit_round3.py
++++ b/redwood_1500/audit_round3.py
+@@ -1,143 +1,157 @@
+-"""Read-only Round 3 audit of saved refined Redwood states. Never starts CG."""
+-import argparse
+-import json
+-import os
+-from pathlib import Path
+-import shutil
+-import subprocess
+-import sys
+-import tempfile
+-import traceback
+-
+-HERE = Path(__file__).resolve().parent
+-
+-
+-def watch(c):
+-    """Observe primary and reference decisions without changing the study arrays."""
+-    import numpy as np
+-    evaluate, screen = c.evaluate, c.screen
+-    refs = []
+-    counts = dict(samples_per_component=0, eligibility_disagreements=0,
+-                  failure_disagreements=0, capped_failures=0)
+-
+-    def collect(mesh, field, ids, op, peaks, reference):
+-        result = evaluate(mesh, field, ids, op, peaks, reference)
+-        refs.append(c.components(reference[..., [2, 4]]))
+-        return result
+-
+-    def observe(a, b):
+-        if len(refs) != 2:
+-            raise ValueError("Expected exactly two reference fields")
+-        eligible, pct = screen(a, b)
+-        other, other_pct = screen(*refs)
+-        refs.clear()
+-        counts["samples_per_component"] += a.shape[0] * a.shape[1]
+-        counts["eligibility_disagreements"] += int(np.count_nonzero(eligible != other))
+-        counts["failure_disagreements"] += int(np.count_nonzero(
+-            (pct > c.LIMIT) != (other_pct > c.LIMIT)))
+-        raw = np.divide(100 * abs(b - a), a, out=np.full_like(a, np.inf), where=a > 0)
+-        counts["capped_failures"] += int(np.count_nonzero(
+-            eligible & (raw > c.LIMIT) & (pct <= c.LIMIT)))
+-        return eligible, pct
+-
+-    c.evaluate, c.screen = collect, observe
+-    return counts
+-
+-
+-def smoke():
+-    import numpy as np
+-    import compare as c
+-    from types import SimpleNamespace
+-    # One affine cell at a physical discontinuity in the screening rule.
+-    h = np.array([.25, .125, .25])
+-    m = SimpleNamespace(axes=[np.array([0., w]) for w in h], lo=np.zeros((1, 3)),
+-                        cells=np.arange(8)[None, :], xyz=c.CORNERS*h)
+-    op = c.operator(c.POINTS, h, full=True)
+-    ref = c.checks.reference(c.POINTS, op, h, np.zeros(3), h, c.D, True)
+-    counts = watch(c)
+-    for target in (0., 3., 100., 102.):
+-        v = np.zeros((8, 8, 8, 3))
+-        slope = target/c.D[4, 4]
+-        v[::2, ::2, ::2, 1] = np.arange(4)/3*h[2]*slope
+-        v[::2, ::2, 1::2, 1] = slope
+-        r = c.checks.reference_stress(m, v, [0], ref)
+-        q = c.evaluate(m, v, [0], op, {}, r)
+-        c.checks.verify_values(m, v, [0], r, q)
+-        if target in (0., 100.):
+-            old = q
+-        else:
+-            mask, pct = c.screen(old, q)
+-            print("Synthetic target", target, "shear skipped", int((~mask[..., 2]).sum()),
+-                  "shear failed", int((pct[..., 2] > 2).sum()))
+-    print("Synthetic only", counts)
+-
+-
+-def run():
+-    os.environ["HEX64_MESH"] = "refined"
+-    import compare as c
+-    import shear_average as sa
+-    import solve
+-    from threadpoolctl import threadpool_limits
+-
+-    source = solve.RESULTS.resolve()
+-    folder = Path(tempfile.mkdtemp(prefix="round3-", dir=source.parent)).resolve()
+-    print("Isolated audit folder", folder, flush=True)
+-    log = folder / "summary.txt"
+-
+-    def note(message):
+-        print(message, flush=True)
+-        with log.open("a", encoding="utf-8") as stream:
+-            print(message, file=stream)
+-
+-    try:
+-        for args in (["-m", "pytest", "-q"], ["solve.py"]):
+-            cmd = [sys.executable, *args]
+-            with (folder / "preflight.log").open("ab") as stream:
+-                note("Running python " + " ".join(args))
+-                status = subprocess.run(cmd, cwd=HERE.parent, stdout=stream,
+-                                        stderr=subprocess.STDOUT).returncode
+-            if status:
+-                raise RuntimeError("Preflight failed. See preflight.log")
+-            note("Preflight OK")
+-        paths = [source / f"D{i}.npz" for i in (1, 2, 3)]
+-        if shutil.disk_usage(folder).free < sum(p.stat().st_size for p in paths) + 2**30:
+-            raise RuntimeError("Need space for three checkpoint copies plus 1 GiB")
+-        # Only call compare after redirecting every writer to a new, private folder.
+-        c.RESULTS = sa.RESULTS = solve.RESULTS = folder
+-        staged = []
+-        try:
+-            for path in paths:
+-                staged.append(folder / path.name)
+-                shutil.copyfile(path, staged[-1])
+-            counts = watch(c)
+-            with threadpool_limits(6, user_api="blas"):
+-                for i in (2, 3):
+-                    counts.update(dict.fromkeys(counts, 0))
+-                    sa.assess(i)
+-                    r = json.loads((folder / f"D{i-1}_D{i}.json").read_text())
+-                    if counts["samples_per_component"] != r["samples_per_component"]:
+-                        raise ValueError("Observer sample count mismatch")
+-                    note(f"D{i-1}->D{i} {counts}")
+-                    note(str({key: r[key]["max_pct"] for key in c.FIELDS}))
+-                    note(f"Failed cells {r['failed_cells']}, material {r['within_references']}")
+-                try:
+-                    sa.finish()
+-                except SystemExit as exc:
+-                    if exc.code != 2:
+-                        raise
+-                note("Study " + json.loads((folder / "study.json").read_text())["status"])
+-        finally:
+-            for path in staged:
+-                path.unlink(missing_ok=True)
+-    except Exception:
+-        note(traceback.format_exc())
+-        raise
+-    finally:
+-        print("Share", log, flush=True)
+-
+-
+-if __name__ == "__main__":
+-    parser = argparse.ArgumentParser(description=__doc__)
+-    parser.add_argument("--smoke", action="store_true", help="One synthetic cell only")
+-    args = parser.parse_args()
++"""Read-only Round 3 audit of saved refined Redwood states. Never starts CG."""
++import argparse
++import json
++import os
++from pathlib import Path
++import shutil
++import subprocess
++import sys
++import tempfile
++import traceback
++
++HERE = Path(__file__).resolve().parent
++
++
++def watch(c):
++    """Observe primary and reference decisions without changing the study arrays."""
++    import numpy as np
++    evaluate, screen = c.evaluate, c.screen
++    resolve = c.checks.resolve_thresholds
++    refs = []
++    counts = dict(samples_per_component=0, raw_eligibility_disagreements=0,
++                  raw_failure_disagreements=0, precision_rechecks=0,
++                  eligibility_changes=0, failure_changes=0, capped_failures=0)
++
++    def collect(mesh, field, ids, op, peaks, reference):
++        result = evaluate(mesh, field, ids, op, peaks, reference)
++        refs.append(c.components(reference[..., [2, 4]]))
++        return result
++
++    def observe(a, b, *args):
++        if len(refs) != 2:
++            raise ValueError("Expected exactly two reference fields")
++        eligible, pct = screen(a, b)
++        other, other_pct = screen(*refs)
++        refs.clear()
++        counts["samples_per_component"] += a.shape[0] * a.shape[1]
++        counts["raw_eligibility_disagreements"] += int(np.count_nonzero(eligible != other))
++        counts["raw_failure_disagreements"] += int(np.count_nonzero(
++            (pct > c.LIMIT) != (other_pct > c.LIMIT)))
++        checked = resolve(a, b, *args)
++        counts["precision_rechecks"] += checked
++        if checked:
++            final, final_pct = screen(a, b)
++            counts["eligibility_changes"] += int(np.count_nonzero(eligible != final))
++            counts["failure_changes"] += int(np.count_nonzero(
++                (pct > c.LIMIT) != (final_pct > c.LIMIT)))
++            eligible, pct = final, final_pct
++        raw = np.divide(100 * abs(b - a), a, out=np.full_like(a, np.inf), where=a > 0)
++        counts["capped_failures"] += int(np.count_nonzero(
++            eligible & (raw > c.LIMIT) & (pct <= c.LIMIT)))
++        return checked
++
++    c.evaluate, c.checks.resolve_thresholds = collect, observe
++    return counts
++
++
++def smoke():
++    import numpy as np
++    import compare as c
++    from types import SimpleNamespace
++    # One affine cell at a physical discontinuity in the screening rule.
++    h = np.array([.25, .125, .25])
++    m = SimpleNamespace(axes=[np.array([0., w]) for w in h], lo=np.zeros((1, 3)),
++                        cells=np.arange(8)[None, :], xyz=c.CORNERS*h)
++    op = c.operator(c.POINTS, h, full=True)
++    ref = c.checks.reference(c.POINTS, op, h, np.zeros(3), h, c.D, True)
++    counts = watch(c)
++    for target in (0., 3., 100., 102.):
++        v = np.zeros((8, 8, 8, 3))
++        slope = target/c.D[4, 4]
++        v[::2, ::2, ::2, 1] = np.arange(4)/3*h[2]*slope
++        v[::2, ::2, 1::2, 1] = slope
++        r = c.checks.reference_stress(m, v, [0], ref)
++        q = c.evaluate(m, v, [0], op, {}, r)
++        c.checks.verify_values(m, v, [0], r, q)
++        if target in (0., 100.):
++            old, previous = q, v
++        else:
++            c.checks.resolve_thresholds(old, q, lambda: previous, lambda: v,
++                                        h, h, np.zeros(3), c.POINTS, c.D)
++            mask, pct = c.screen(old, q)
++            if not mask[..., 2].all() or not np.all((pct[..., 2] > 2) == (target == 3)):
++                raise ValueError("Affine threshold regression")
++            print("Synthetic target", target, "shear skipped", int((~mask[..., 2]).sum()),
++                  "shear failed", int((pct[..., 2] > 2).sum()))
++    print("Synthetic only", counts)
++
++
++def run():
++    os.environ["HEX64_MESH"] = "refined"
++    import compare as c
++    import shear_average as sa
++    import solve
++    from threadpoolctl import threadpool_limits
++
++    source = solve.RESULTS.resolve()
++    folder = Path(tempfile.mkdtemp(prefix="round3-", dir=source.parent)).resolve()
++    print("Isolated audit folder", folder, flush=True)
++    log = folder / "summary.txt"
++
++    def note(message):
++        print(message, flush=True)
++        with log.open("a", encoding="utf-8") as stream:
++            print(message, file=stream)
++
++    try:
++        for args in (["-m", "pytest", "-q"], ["solve.py"]):
++            cmd = [sys.executable, *args]
++            with (folder / "preflight.log").open("ab") as stream:
++                note("Running python " + " ".join(args))
++                status = subprocess.run(cmd, cwd=HERE.parent, stdout=stream,
++                                        stderr=subprocess.STDOUT).returncode
++            if status:
++                raise RuntimeError("Preflight failed. See preflight.log")
++            note("Preflight OK")
++        paths = [source / f"D{i}.npz" for i in (1, 2, 3)]
++        if shutil.disk_usage(folder).free < sum(p.stat().st_size for p in paths) + 2**30:
++            raise RuntimeError("Need space for three checkpoint copies plus 1 GiB")
++        # Only call compare after redirecting every writer to a new, private folder.
++        c.RESULTS = sa.RESULTS = solve.RESULTS = folder
++        staged = []
++        try:
++            for path in paths:
++                staged.append(folder / path.name)
++                shutil.copyfile(path, staged[-1])
++            counts = watch(c)
++            with threadpool_limits(6, user_api="blas"):
++                for i in (2, 3):
++                    counts.update(dict.fromkeys(counts, 0))
++                    sa.assess(i)
++                    r = json.loads((folder / f"D{i-1}_D{i}.json").read_text())
++                    if counts["samples_per_component"] != r["samples_per_component"]:
++                        raise ValueError("Observer sample count mismatch")
++                    note(f"D{i-1}->D{i} {counts}")
++                    note(str({key: r[key]["max_pct"] for key in c.FIELDS}))
++                    note(f"Failed cells {r['failed_cells']}, material {r['within_references']}")
++                try:
++                    sa.finish()
++                except SystemExit as exc:
++                    if exc.code != 2:
++                        raise
++                note("Study " + json.loads((folder / "study.json").read_text())["status"])
++        finally:
++            for path in staged:
++                path.unlink(missing_ok=True)
++    except Exception:
++        note(traceback.format_exc())
++        raise
++    finally:
++        print("Share", log, flush=True)
++
++
++if __name__ == "__main__":
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--smoke", action="store_true", help="One synthetic cell only")
++    args = parser.parse_args()
+     smoke() if args.smoke else run()
+diff --git a/redwood_1500/compare.py b/redwood_1500/compare.py
+--- a/redwood_1500/compare.py
++++ b/redwood_1500/compare.py
+@@ -41,9 +41,6 @@
+     eligible = np.maximum(a, b) >= FLOOR
+     delta = abs(b - a)
+     pct = np.divide(100 * delta, a, out=np.full(a.shape, np.inf), where=a > 0)
+-    # Accept the representable endpoints of the closed +/-2% interval.
+-    inside = (b >= a * (1 - LIMIT / 100)) & (b <= a * (1 + LIMIT / 100))
+-    pct[inside] = np.minimum(pct[inside], LIMIT)
+     pct[~eligible] = 0
+     return eligible, pct
+ 
+@@ -134,16 +131,22 @@
+     # Resolve transverse principal compression, including in-plane shear.
+     radius = np.hypot((xx - yy) / 2, xy)
+     center = (xx + yy) / 2
+-    for key, values in zip(
+-        (*REFERENCES, "tension_transverse_unrated"),
+-        (zz, -zz, np.hypot(yz, xz), radius - center, radius + center),
+-    ):
++    magnitudes = dict(tension_zz=zz, compression_zz=-zz,
++                      shear_parallel=np.hypot(yz, xz),
++                      compression_transverse=radius-center,
++                      tension_transverse_unrated=radius+center)
++    require(magnitudes.keys() == set(REFERENCES) | {"tension_transverse_unrated"},
++            "Unrecognized material screen")
++    for key, values in magnitudes.items():
+         peaks[key] = max(peaks.get(key, 0.0), float(values.max()))
+     return components(stress[:, :, [2, 4]])
+ 
+ 
+-def compare(level):
+-    checks.invalidate_pair(RESULTS, level)
++def compare(level, output=None):
++    if output is None:
++        with checks.publication(RESULTS, [level]) as stage:
++            return compare(level, stage)
++
+     stamp = pair_stamp(level)
+     a, u = load(level - 1)
+     b, v = load(level)
+@@ -165,6 +168,7 @@
+     groups, index = np.unique(pattern, axis=0, return_inverse=True)
+     seen = np.zeros(len(ids), int)
+     worst = np.zeros((len(ids), 3))
++    extremes = np.zeros((2, len(ids), 3))
+     where = np.zeros_like(worst, dtype=int)
+     counts = np.zeros((2, len(ids), 3), dtype=np.int64)
+     masks = np.empty((len(ids), 3, (len(POINTS) + 7) // 8), np.uint8)
+@@ -193,12 +197,18 @@
+             )
+             checks.verify_values(a, u, p[ix], old_ref, old)
+             checks.verify_values(b, v, ids[ix], new_ref, new)
++            checks.resolve_thresholds(
++                old, new, lambda: local(a, u, p[ix]), lambda: local(b, v, ids[ix]),
++                h, k, d, POINTS, D)
+             eligible, pct = screen(old, new)
+             failed = pct > LIMIT
+             counts[0, ix] = eligible.sum(axis=1)
+             counts[1, ix] = failed.sum(axis=1)
+             worst[ix] = pct.max(axis=1)
+             where[ix] = pct.argmax(axis=1)
++            for side, values in enumerate((old, new)):
++                extremes[side, ix] = np.take_along_axis(
++                    values, where[ix, None, :], axis=1)[:, 0, :]
+             masks[ix] = np.packbits(failed.transpose(0, 2, 1), axis=2)
+             np.add.at(seen, ix, 1)
+             np.add.at(parent_visits, p[ix], 1)
+@@ -213,7 +223,7 @@
+         and (counts[1] <= counts[0]).all(),
+         "Inconsistent point failure counts",
+     )
+-    prefix = RESULTS / f"D{level - 1}_D{level}"
++    prefix = output / f"D{level - 1}_D{level}"
+     bad = np.any(worst > LIMIT, axis=1)
+     np.savetxt(
+         prefix.with_suffix(".csv"),
+@@ -244,17 +254,9 @@
+         value = worst[i, j]
+         coordinate = b.lo[ids[i]] + b.h[ids[i]] * POINTS[where[i, j]]
+ 
+-        def at_point(m, jets, cell):
+-            t = (coordinate - m.lo[cell]) / m.h[cell]
+-            return float(
+-                components(
+-                    local(m, jets, [cell]).ravel() @ operator(t[None, :], m.h[cell])
+-                )[j]
+-            )
+-
+         report[name] = dict(
+-            coarse_psi=at_point(a, u, p[i]),
+-            fine_psi=at_point(b, v, ids[i]),
++            coarse_psi=float(extremes[0, i, j]),
++            fine_psi=float(extremes[1, i, j]),
+             passed=not counts[1, :, j].any(),
+             below_floor=int(len(ids) * len(POINTS) - counts[0, :, j].sum()),
+             eligible=int(counts[0, :, j].sum()),
+@@ -276,7 +278,7 @@
+     )
+     report["sha256"] = {ext: checks.file_hash(prefix.with_suffix(ext))
+                         for ext in (".npz", ".csv")}
+-    checks.validate_pair(RESULTS, level, report, b, pair_stamp(level), POINTS, REFERENCES)
++    checks.validate_pair(output, level, report, b, pair_stamp(level), POINTS, REFERENCES)
+     print(json.dumps(report, indent=2), flush=True)
+     return report
+ 
+@@ -296,15 +298,18 @@
+         help="Only compare this fine level with its predecessor",
+     )
+     args = parser.parse_args()
+-    (RESULTS / "report.json").unlink(missing_ok=True)
+-    with threadpool_limits(2):
+-        reports = [compare(i) for i in ([args.pair] if args.pair else (2, 3))]
++    levels = [args.pair] if args.pair else [2, 3]
++    with checks.publication(RESULTS, levels) as output, threadpool_limits(2):
++        reports = [compare(i, output) for i in levels]
++        if not args.pair:
++            from mesh import read
++            for i, r in enumerate(reports, 2):
++                checks.validate_pair(output, i, r, read(i), pair_stamp(i), POINTS, REFERENCES)
++            status = study_status(reports)
++            (output / "report.json").write_text(
++                json.dumps(dict(status=status, pairs=reports), indent=2)
++            )
++        require(all(r["stamp"] == pair_stamp(i) for i, r in zip(levels, reports)),
++                "Inputs changed before publication")
+     if not args.pair:
+-        from mesh import read
+-        for i, r in enumerate(reports, 2):
+-            checks.validate_pair(RESULTS, i, r, read(i), pair_stamp(i), POINTS, REFERENCES)
+-        status = study_status(reports)
+-        (RESULTS / "report.json").write_text(
+-            json.dumps(dict(status=status, pairs=reports), indent=2)
+-        )
+         print("Three-level project screen", status)
+diff --git a/redwood_1500/README.md b/redwood_1500/README.md
+--- a/redwood_1500/README.md
++++ b/redwood_1500/README.md
+@@ -22,3 +22,13 @@
+ ## Material screen
+ 
+ [Project README](https://github.com/cognitiveforge630/HermiteStructural) and [Redwood Select Structural dimension lumber table](https://getredwood.com/wp-content/uploads/2024/07/2022-Structural-Design-Values.pdf). Unadjusted references in psi. Z is parallel to grain. Compare tensile ZZ to 625 and compressive ZZ to 1,100, using the lower tension value even in bending. Compare resultant longitudinal shear sqrt(YZ^2 + XZ^2) to 160 and transverse principal compression to 425. No averaging or noise floor applies to these sampled beam peaks. The stub is excluded. Transverse principal tension is reported without a design rating. Von Mises is visualization only. The study does not establish structural safety, connection capacity, adjusted design values, or NASA certification.
++
++## Round 3 isolated verification
++
++Run from the workspace root in PowerShell.
++
++    python -u .\redwood_1500\audit_round3.py
++
++The command runs the root tests and planning preflight, copies the three verified refined checkpoints to an isolated audit folder and recomputes both pairs without launching a solve. Allow about 7 GiB of free disk space. The final line identifies summary.txt. A preflight failure has details in preflight.log. The observer reports raw disagreements before the precision recheck and counts changes in eligibility and failure decisions after rechecking. Raw disagreements alone do not indicate a final failure.
++
++The comparison resolves readings near either cutoff without widening the limits. Tensile ZZ, compressive ZZ, resultant longitudinal shear and transverse principal compression are matched by name. Publication of each pair waits for successful calculations and validation. On the D3 command, validation of the combined study precedes publication. A complete numerical FAIL is published. A standalone revalidation that finds inconsistent evidence archives an existing study.json as study.invalid-<id>.json.
+diff --git a/redwood_1500/shear_average.py b/redwood_1500/shear_average.py
+--- a/redwood_1500/shear_average.py
++++ b/redwood_1500/shear_average.py
+@@ -64,9 +64,12 @@
+                     for key in ("tension", "compression", "shear")))
+ 
+ 
+-def assess(level):
+-    report = compare(level)
+-    prefix = RESULTS / report["pair"]
++def assess(level, output=None):
++    if output is None:
++        with checks.publication(RESULTS, [level]) as stage:
++            return assess(level, stage)
++    report = compare(level, output)
++    prefix = output / report["pair"]
+     base = read(1)
+     m = read(level)
+     with np.load(prefix.with_suffix(".npz")) as data:
+@@ -113,37 +116,51 @@
+     )
+ 
+ 
+-def finish():
+-    (RESULTS / "study.json").unlink(missing_ok=True)
++def finish(output=None):
++    if output is None:
++        try:
++            with checks.publication(RESULTS, []) as stage:
++                status = finish(stage)
++        except Exception:
++            # A direct revalidation found invalid evidence. Preserve the old summary.
++            prior = RESULTS / "study.json"
++            if prior.exists():
++                from uuid import uuid4
++                prior.replace(RESULTS / f"study.invalid-{uuid4().hex}.json")
++            raise
++        if status != "PASS":
++            raise SystemExit(2)
++        return status
+     # Revalidate the fields themselves, including the first pair on a D3-only run.
+     for level in (1, 2, 3):
+         load(level)
+     pairs = []
+     for i in (2, 3):
+-        r = json.loads((RESULTS / f"D{i - 1}_D{i}.json").read_text())
++        name = f"D{i - 1}_D{i}.json"
++        source = output if (output / name).exists() else RESULTS
++        r = json.loads((source / name).read_text())
+         require(r["stamp"] == pair_stamp(i) and r["load_lbf"] == LOAD, "Stale results")
+         require(r["pair"] == f"D{i-1}_D{i}", "Wrong comparison pair")
+         r["qoi_pass"] = checks.validate_pair(
+-            RESULTS, i, r, read(i), pair_stamp(i), POINTS, REFERENCES
++            source, i, r, read(i), pair_stamp(i), POINTS, REFERENCES
+         )
+         pairs.append(r)
+     require(all(r["stamp"] == pair_stamp(i) for i, r in enumerate(pairs, 2)),
+             "Inputs changed during final verification")
+     status = study_status(pairs)
+-    (RESULTS / "study.json").write_text(
++    (output / "study.json").write_text(
+         json.dumps(dict(status=status, pairs=pairs), indent=2)
+     )
+     print("Three-density project screen", status)
+-    if status != "PASS":
+-        raise SystemExit(2)
++    return status
+ 
+ 
+ if __name__ == "__main__":
+     parser = argparse.ArgumentParser()
+     parser.add_argument("--pair", type=int, choices=[2, 3], required=True)
+     args = parser.parse_args()
+-    (RESULTS / "study.json").unlink(missing_ok=True)
+-    with threadpool_limits(6):
+-        assess(args.pair)
+-        if args.pair == 3:
+-            finish()
++    with checks.publication(RESULTS, [args.pair]) as output, threadpool_limits(6):
++        assess(args.pair, output)
++        status = finish(output) if args.pair == 3 else None
++    if status == "FAIL":
++        raise SystemExit(2)
+diff --git a/redwood_1500/test_hex64.py b/redwood_1500/test_hex64.py
+--- a/redwood_1500/test_hex64.py
++++ b/redwood_1500/test_hex64.py
+@@ -356,3 +356,89 @@
+         pair["within_references"] = True
+     with pytest.raises(ValueError):
+         study_status(pairs[:1])
++
++
++def test_round3_thresholds(monkeypatch):
++    import audit_round3 as audit
++    import compare as c
++    # Isolate the audit instrumentation from all other tests.
++    monkeypatch.setattr(c, "evaluate", c.evaluate)
++    monkeypatch.setattr(c.checks, "resolve_thresholds", c.checks.resolve_thresholds)
++    audit.smoke()
++    a = np.array([0., 0., 100., 100., 3.1])
++    b = np.array([np.nextafter(3., 0.), 3., 102., np.nextafter(102., np.inf),
++                  3.1620000000000004])
++    eligible, pct = c.screen(a, b)
++    assert eligible.tolist() == [False, True, True, True, True]
++    assert (pct > 2).tolist() == [False, True, False, True, True]
++
++
++def test_round3_nonaffine_parent_mapping():
++    import compare as c
++    # Uy = Z squared on the parent. Check a mapped grid point and an extra support.
++    v = np.zeros((8,8,8,3))
++    z = np.arange(4)/3
++    v[::2,::2,::2,1] = z*z
++    v[::2,::2,1::2,1] = 2*z
++    h = np.ones(3)
++    k = h/2
++    assert c.checks._affine_gradient(v,h) is None
++    for point in (POINTS[42], POINTS[-1]):
++        result = c.checks._precise_qoi(v,h,k,k,point,D,None)
++        np.testing.assert_allclose(result, [0.,0.,D[4,4]*(1+point[2])], rtol=1e-13)
++
++
++def test_round3_named_material_limits(monkeypatch):
++    import compare as c
++    from types import SimpleNamespace
++    m = SimpleNamespace(axes=[np.arange(2.)]*3, lo=np.zeros((1,3)))
++    strain = np.linalg.solve(D, [-500.,0.,0.,0.,0.,0.])
++    v = np.zeros((8,8,8,3))
++    for j in range(3):
++        v[::2,::2,::2,j] = np.moveaxis((np.arange(4)/3)[:,None,None],0,j)*strain[j]
++        idx = [slice(None,None,2)]*3
++        idx[j] = slice(1,None,2)
++        v[tuple(idx)+(j,)] = strain[j]
++    op = operator(POINTS, np.ones(3), full=True)
++    reference = np.broadcast_to(D @ strain, (1,1387,6))
++    for limits in (c.REFERENCES, dict(sorted(c.REFERENCES.items()))):
++        monkeypatch.setattr(c, "REFERENCES", limits)
++        peaks = {}
++        c.evaluate(m,v,[0],op,peaks,reference)
++        np.testing.assert_allclose(peaks["compression_transverse"],500.)
++        assert peaks["compression_transverse"] > limits["compression_transverse"]
++        assert peaks["tension_zz"] < 1e-7
++
++
++def test_round3_preserve_evidence(tmp_path, monkeypatch):
++    import compare as c
++    import shear_average as sa
++    import pytest
++    from pathlib import Path
++    monkeypatch.setattr(c, "RESULTS", tmp_path)
++    monkeypatch.setattr(sa, "RESULTS", tmp_path)
++    previous = {name: name.encode() for name in c.checks.pair_names(2)}
++    for name, value in previous.items():
++        (tmp_path / name).write_bytes(value)
++    def verify():
++        assert {p.name:p.read_bytes() for p in tmp_path.iterdir()} == previous
++    with pytest.raises(FileNotFoundError):
++        c.compare(2)
++    verify()
++    def partial(level, output):
++        (output / "D1_D2.csv").write_text("incomplete")
++        raise ValueError("invalid evidence")
++    monkeypatch.setattr(sa, "compare", partial)
++    with pytest.raises(ValueError, match="invalid evidence"):
++        sa.assess(2)
++    verify()
++    replace = Path.replace
++    def locked(path, target):
++        if path.name == "D1_D2.csv" and path.parent.name.startswith(".compare-") and not path.parent.name.endswith("-rollback"):
++            raise PermissionError("locked")
++        return replace(path, target)
++    monkeypatch.setattr(Path, "replace", locked)
++    with pytest.raises(PermissionError):
++        with c.checks.publication(tmp_path, [2]) as out:
++            (out / "D1_D2.csv").write_text("new")
++    verify()
